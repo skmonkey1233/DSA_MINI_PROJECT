@@ -1,8 +1,8 @@
 # Build outputs
 build/
 cmake-build-*/
-bin/
-*.exe
+!bin/*.exe
+!phase9_dashboard.exe
 *.o
 *.obj
 *.out
