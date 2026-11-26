@@ -1,0 +1,22 @@
+# Build outputs
+build/
+cmake-build-*/
+bin/
+*.exe
+*.o
+*.obj
+*.out
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+env/
+
+# Local backups / editor
+backup_before_*/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
