@@ -1,0 +1,11 @@
+field_id,issued_at,forecast_window_hours,expected_rainfall_mm,maximum_temperature_c,humidity_percent,monsoon_condition,source
+101,2026-11-23T07:00:00+05:30,12,18,33,78,Active monsoon shower expected,
+102,2026-11-23T07:00:00+05:30,18,14,31,82,Moderate monsoon rain expected,
+103,2026-11-23T07:00:00+05:30,24,6,28,70,Light rain possible,
+104,2026-11-23T07:00:00+05:30,24,1,39,35,Dry and hot,
+105,2026-11-23T07:00:00+05:30,12,3,40,28,Hot dry spell,
+101,2026-11-24T11:43:34.122620,24,0.0,25.3,47.0,Live data via Open-Meteo,Open-Meteo API
+102,2026-11-24T11:43:34.872020,24,0.0,31.1,42.0,Live data via Open-Meteo,Open-Meteo API
+103,2026-11-24T11:43:35.614767,24,0.0,24.7,50.0,Live data via Open-Meteo,Open-Meteo API
+104,2026-11-24T11:43:36.217716,24,7.0,25.4,74.0,Live data via Open-Meteo,Open-Meteo API
+105,2026-11-24T11:43:37.002522,24,0.0,27.0,33.0,Live data via Open-Meteo,Open-Meteo API

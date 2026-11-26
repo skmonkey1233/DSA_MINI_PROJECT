@@ -1,0 +1,5 @@
+soil_type,water_retention_factor,irrigation_multiplier,india_note
+Black soil,0.80,0.90,High clay content and strong water retention
+Red soil,0.55,1.10,Moderate retention and generally low organic matter
+Alluvial soil,0.65,1.00,Fertile soil common in the Indo-Gangetic plains
+Sandy soil,0.35,1.30,Fast drainage and frequent irrigation requirement

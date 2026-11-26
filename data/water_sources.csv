@@ -1,0 +1,4 @@
+source_id,source_name,source_type,available_water_litres,pump_capacity_lph,power_mode,power_available,available_start_hour,available_end_hour
+1,Community Borewell 1,Borewell,200000,80000,Grid,Yes,6,10
+2,Rainwater Harvesting Tank,Tank,150000,30000,Solar,Yes,10,16
+3,Canal Outlet A,Canal,250000,100000,Grid,Yes,6,18

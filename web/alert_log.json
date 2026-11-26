@@ -1,0 +1,14 @@
+[
+  {
+    "timestamp": "2026-11-24T11:38:38.179201",
+    "field_id": "101",
+    "field_name": "Ganga Paddy Plot",
+    "farmer_name": "Asha Verma",
+    "phone": "9876543210",
+    "status": "Critical",
+    "advisory": "Irrigate immediately",
+    "message": "🌾 Dear Asha Verma, your field 'Ganga Paddy Plot' status: Critical. Advisory: Irrigate immediately. Water needed: 204.0 kL from Canal Outlet A starting 11:00.",
+    "lang": "en",
+    "channel": "dashboard"
+  }
+]

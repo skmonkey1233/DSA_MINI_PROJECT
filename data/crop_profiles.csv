@@ -1,0 +1,6 @@
+crop_name,season,min_moisture_percent,ideal_moisture_percent,priority_weight,irrigation_method,india_note
+Rice,Kharif,70,85,1.50,Controlled flooding,Common in high-rainfall and irrigated regions
+Wheat,Rabi,45,60,1.20,Sprinkler,Major winter crop in north and central India
+Maize,Kharif,50,65,1.30,Sprinkler,Needs timely irrigation during tasseling stage
+Cotton,Kharif,45,60,1.40,Drip,Important cash crop in black-soil regions
+Tomato,Year-round,55,70,1.45,Drip,Vegetable crop suited to precise irrigation

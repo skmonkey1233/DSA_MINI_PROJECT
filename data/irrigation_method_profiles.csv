@@ -1,0 +1,6 @@
+crop_name,recommended_method,application_efficiency_percent,application_rate_lph,india_rationale
+Rice,Controlled flooding,60,100000,Level bunded plots help retain water in paddy cultivation
+Wheat,Sprinkler,75,60000,Uniform coverage suits wheat and reduces over-application
+Maize,Sprinkler,75,60000,Supports uniform irrigation during moisture-sensitive stages
+Cotton,Drip,90,30000,Delivers water near roots and limits waterlogging in black soil
+Tomato,Drip,90,30000,Precise root-zone application supports vegetable crop quality

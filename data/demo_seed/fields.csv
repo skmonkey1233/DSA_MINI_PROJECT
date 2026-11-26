@@ -1,0 +1,6 @@
+field_id,farmer_id,field_name,crop_name,soil_type,area_hectares,state,district
+101,1,Ganga Paddy Plot,Rice,Alluvial soil,1.20,Uttar Pradesh,Varanasi
+102,2,Akola Cotton Block,Cotton,Black soil,2.00,Maharashtra,Akola
+103,3,Ludhiana Wheat Plot,Wheat,Alluvial soil,0.80,Punjab,Ludhiana
+104,4,Kolar Vegetable Plot,Tomato,Red soil,0.50,Karnataka,Kolar
+105,5,Kota Maize Field,Maize,Sandy soil,1.40,Rajasthan,Kota

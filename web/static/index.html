@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Crop Irrigation</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23157a52'/%3E%3Cpath d='M16 6c4 5 7 9 7 13a7 7 0 0 1-14 0c0-4 3-8 7-13z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f3f6f4; --panel:#ffffff; --panel2:#f7faf8; --line:#e2e9e5; --line2:#eef3f0;
+  --ink:#14231c; --ink2:#43554c; --muted:#7a8b83;
+  --brand:#157a52; --brand2:#1f9d6b; --brandSoft:#e3f4ec;
+  --safe:#1f9d6b; --safeSoft:#e2f5ec; --warn:#c98a12; --warnSoft:#fdf3dd; --crit:#d1453b; --critSoft:#fde8e6;
+  --info:#2f6fd0; --infoSoft:#e6effc; --violet:#7357d6; --violetSoft:#eeeafc;
+  --shadow:0 1px 2px rgba(16,40,28,.05),0 6px 24px rgba(16,40,28,.06);
+  --radius:14px; --ease:cubic-bezier(.2,.8,.2,1);
+  --font:"Inter","Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --mono:"Cascadia Code","JetBrains Mono",Consolas,ui-monospace,monospace;
+}
+:root[data-theme="dark"]{
+  --bg:#0d1512; --panel:#14201b; --panel2:#18261f; --line:#24352d; --line2:#1d2c25;
+  --ink:#e7f1ec; --ink2:#b5c6bd; --muted:#7f948a;
+  --brand:#34c38a; --brand2:#4fd49c; --brandSoft:#173a2b;
+  --safe:#3ccf8e; --safeSoft:#163a2a; --warn:#f0b43c; --warnSoft:#3a2f14; --crit:#ff6b5f; --critSoft:#3f1c19;
+  --info:#6ea3ff; --infoSoft:#172a47; --violet:#a28cff; --violetSoft:#2a2347;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 28px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;transition:background .3s var(--ease),color .3s var(--ease)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+a{color:var(--brand)}
+.mono{font-family:var(--mono);font-size:.92em}
+.muted{color:var(--muted)} .small{font-size:12px}
+svg{display:block}
+
+/* ── Shell ── */
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+aside{position:sticky;top:0;height:100vh;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 14px;gap:4px;z-index:5}
+.logo{display:flex;gap:11px;align-items:center;padding:4px 8px 18px}
+.logo-mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--brand),#0d5a3b);display:grid;place-items:center;color:#fff;box-shadow:0 6px 16px rgba(21,122,82,.35)}
+.logo b{font-size:15px;display:block;letter-spacing:-.01em} .logo span{font-size:11.5px;color:var(--muted)}
+.nav-label{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);padding:14px 10px 6px;font-weight:600}
+.nav{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:10px;color:var(--ink2);font-weight:500;transition:background .2s,color .2s;width:100%;text-align:left;position:relative}
+.nav:hover{background:var(--panel2);color:var(--ink)}
+.nav.active{background:var(--brandSoft);color:var(--brand);font-weight:650}
+.nav .count{margin-left:auto;font-size:11px;font-weight:700;background:var(--critSoft);color:var(--crit);padding:1px 7px;border-radius:99px}
+.nav svg{width:18px;height:18px;flex:none}
+.aside-foot{margin-top:auto;padding:12px 10px 0;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+main{min-width:0}
+.topbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:12px;padding:14px 28px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar h1{font-size:19px;letter-spacing:-.02em;font-weight:700}
+.topbar .sub{color:var(--muted);font-size:12.5px}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;font-weight:550;white-space:nowrap;transition:all .2s}
+button.chip:hover{border-color:var(--brand)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--safe);animation:pulse 2.2s infinite}
+.chip.bad .dot{background:var(--crit);animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--safe) 55%,transparent)}70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.chip.ok{color:var(--safe);border-color:color-mix(in srgb,var(--safe) 40%,var(--line))}
+.chip.bad{color:var(--crit);border-color:color-mix(in srgb,var(--crit) 40%,var(--line))}
+.iconbtn{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;border:1px solid var(--line);background:var(--panel);transition:all .2s;flex:none}
+.iconbtn:hover{border-color:var(--brand);color:var(--brand)}
+.iconbtn svg{width:18px;height:18px}
+.view{padding:24px 28px 60px;max-width:1500px;animation:fade .35s var(--ease)}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ── Building blocks ── */
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))} .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g-main{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;min-width:0}
+.card-h{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.card-h h3{font-size:14.5px;font-weight:650;letter-spacing:-.01em}
+.card-h .hint{font-size:12px;color:var(--muted)}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:650;padding:3px 8px;border-radius:6px;background:var(--violetSoft);color:var(--violet);white-space:nowrap}
+.tag.code{font-family:var(--mono);font-weight:500}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:650;white-space:nowrap}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.b-safe{background:var(--safeSoft);color:var(--safe)} .b-needs{background:var(--warnSoft);color:var(--warn)} .b-crit{background:var(--critSoft);color:var(--crit)}
+.b-info{background:var(--infoSoft);color:var(--info)} .b-muted{background:var(--line2);color:var(--muted)}
+.b-plain::before{display:none}
+.btn{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:10px;font-weight:600;font-size:13px;border:1px solid var(--line);background:var(--panel);transition:all .18s var(--ease);white-space:nowrap}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:var(--brand2);color:#fff}
+.btn.danger:hover{border-color:var(--crit);color:var(--crit)}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}
+.btn svg{width:15px;height:15px}
+.btn:disabled{opacity:.5;pointer-events:none}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:15px 16px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.kpi .lbl{font-size:12px;color:var(--muted);font-weight:550}
+.kpi .val{font-size:25px;font-weight:750;letter-spacing:-.03em;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .val small{font-size:13px;font-weight:600;color:var(--muted);margin-left:3px;letter-spacing:0}
+.kpi .foot{font-size:11.5px;color:var(--muted);margin-top:2px}
+.kpi::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,var(--brand))}
+
+/* Pipeline */
+.pipeline{display:flex;align-items:stretch;overflow-x:auto;padding:4px 2px 8px}
+.stage{flex:1;min-width:112px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;text-align:left;transition:all .22s var(--ease)}
+.stage:hover{border-color:var(--brand);transform:translateY(-2px);box-shadow:var(--shadow)}
+.stage .ph{font-size:10.5px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.06em}
+.stage .nm{font-weight:650;font-size:13px;margin-top:2px}
+.stage .vv{font-size:12px;color:var(--ink2);margin-top:5px;font-variant-numeric:tabular-nums}
+.stage .ds{font-size:10.5px;color:var(--violet);font-family:var(--mono);margin-top:3px}
+.arrow{flex:none;width:22px;display:grid;place-items:center;color:var(--muted)}
+.arrow svg{width:14px}
+.flow-dot{animation:flow 1.6s linear infinite}
+@keyframes flow{from{transform:translateX(-4px);opacity:.25}50%{opacity:1}to{transform:translateX(4px);opacity:.25}}
+
+/* Field tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.tile{display:flex;flex-direction:column;justify-content:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:15px;box-shadow:var(--shadow);text-align:left;transition:transform .22s var(--ease),border-color .22s;position:relative;overflow:hidden}
+.tile:hover{transform:translateY(-3px);border-color:var(--brand)}
+.tile .top{display:flex;align-items:flex-start;gap:8px}
+.tile .name{font-weight:650;font-size:14px;line-height:1.25}
+.tile .meta{font-size:12px;color:var(--muted);margin-top:2px}
+.rank{flex:none;margin-left:auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:750;font-size:13px;background:var(--violetSoft);color:var(--violet)}
+.rank.none{background:var(--line2);color:var(--muted)}
+.tile .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 10px;font-size:12px}
+.tile .stats b{display:block;font-size:14px;font-variant-numeric:tabular-nums}
+.tile .when{margin-top:auto;padding-top:10px;padding-top:10px;border-top:1px dashed var(--line);font-size:12px;display:flex;gap:6px;align-items:center;color:var(--ink2)}
+.flash{animation:flash 1.6s var(--ease)}
+@keyframes flash{0%{box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 60%,transparent);background:var(--brandSoft)}100%{box-shadow:var(--shadow)}}
+
+/* Moisture bullet */
+.bullet{position:relative;height:10px;border-radius:99px;background:var(--line2);margin-top:10px}
+.bullet .zone{position:absolute;top:0;bottom:0}
+.bullet .fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;transition:width .6s var(--ease),background .3s}
+.bullet .tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink2);opacity:.55;border-radius:2px}
+.bullet-legend{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:4px}
+
+/* Tables */
+.tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.tbl th{text-align:left;font-size:11.5px;color:var(--muted);font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:10px;border-bottom:1px solid var(--line2);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tbody tr{transition:background .15s}
+.tbl tbody tr.click{cursor:pointer}
+.tbl tbody tr.click:hover{background:var(--panel2)}
+.tbl .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl-wrap{overflow-x:auto;margin:0 -6px;padding:0 6px}
+
+/* Bars */
+.hbar{display:grid;grid-template-columns:120px 1fr 92px;gap:10px;align-items:center;margin:9px 0;font-size:12.5px}
+.hbar .track{height:12px;border-radius:99px;background:var(--line2);overflow:hidden;display:flex}
+.hbar .seg{height:100%;border-radius:99px;transition:width .7s var(--ease)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+
+/* Gantt */
+.g-row{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:10px;margin:8px 0}
+.g-lane{position:relative;height:38px;border-radius:9px;background:var(--panel2);border:1px solid var(--line2);overflow:hidden}
+.g-grid{position:absolute;top:0;bottom:0;width:1px;background:var(--line2)}
+.g-win{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--brand) 8%,transparent);border-left:1px dashed color-mix(in srgb,var(--brand) 45%,transparent);border-right:1px dashed color-mix(in srgb,var(--brand) 45%,transparent)}
+.g-job{position:absolute;top:5px;bottom:5px;border-radius:7px;color:#fff;font-size:11.5px;font-weight:650;display:flex;align-items:center;padding:0 8px;white-space:nowrap;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.15);cursor:pointer;transition:transform .2s}
+.g-job:hover{transform:translateY(-1px)}
+.g-off{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;color:var(--crit);font-weight:600;background:repeating-linear-gradient(45deg,transparent 0 6px,color-mix(in srgb,var(--crit) 8%,transparent) 6px 12px)}
+.g-axis{display:grid;grid-template-columns:150px 1fr;gap:10px;font-size:11px;color:var(--muted)}
+.g-axis .ticks{position:relative;height:16px}
+.g-axis .ticks span{position:absolute;transform:translateX(-50%)}
+
+/* Drawer & modal */
+.scrim{position:fixed;inset:0;background:rgba(8,20,14,.38);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+.scrim.show{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--bg);border-left:1px solid var(--line);z-index:21;transform:translateX(102%);transition:transform .35s var(--ease);display:flex;flex-direction:column}
+.drawer.show{transform:none}
+.drawer-h{padding:18px 22px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:flex-start}
+.drawer-b{overflow-y:auto;padding:18px 22px 40px;flex:1}
+.chain{position:relative;padding-left:26px}
+.chain::before{content:"";position:absolute;left:10px;top:8px;bottom:8px;width:2px;background:linear-gradient(var(--brand),var(--violet))}
+.link{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.chain .link::before{content:attr(data-n);position:absolute;left:-26px;top:11px;width:22px;height:22px;border-radius:50%;background:var(--panel);border:2px solid var(--brand);font-size:10.5px;font-weight:750;display:grid;place-items:center;color:var(--brand)}
+.link h4{font-size:12.5px;font-weight:650;display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.link h4 .tag{margin-left:auto}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:12.5px}
+.kv dt{color:var(--muted)} .kv dd{font-weight:550;font-variant-numeric:tabular-nums}
+.formula{font-family:var(--mono);font-size:12px;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:8px 10px;line-height:1.7;overflow-x:auto;white-space:nowrap}
+.formula b{color:var(--brand)}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-46%) scale(.97);opacity:0;pointer-events:none;z-index:22;width:min(520px,94vw);max-height:92vh;overflow-y:auto;background:var(--panel);border-radius:16px;border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.25);transition:all .25s var(--ease)}
+.modal.show{opacity:1;transform:translate(-50%,-50%);pointer-events:auto}
+.modal-h{padding:18px 22px 4px;font-weight:700;font-size:16px}
+.modal-b{padding:12px 22px}
+.modal-f{padding:12px 22px 18px;display:flex;justify-content:flex-end;gap:8px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form .full{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--ink2)}
+.inp{width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);outline:none;transition:border .15s,box-shadow .15s}
+.inp:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 18%,transparent)}
+.err{color:var(--crit);font-size:12.5px;min-height:18px;margin-top:8px}
+
+/* Range & switch */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;min-width:80px;height:6px;border-radius:99px;background:var(--line);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--panel);border:3px solid var(--brand);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--panel);border:3px solid var(--brand);cursor:pointer}
+.switch{position:relative;width:40px;height:22px;border-radius:99px;background:var(--line);transition:background .2s;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s var(--ease);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.switch.on{background:var(--brand)} .switch.on::after{transform:translateX(18px)}
+
+/* DSA visuals */
+.seg-tabs{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;flex-wrap:wrap}
+.seg-tabs button{padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--muted);transition:all .2s}
+.seg-tabs button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.heap-arr{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.cell{min-width:62px;border:1px solid var(--line);border-radius:9px;padding:6px 8px;text-align:center;background:var(--panel2);transition:all .3s}
+.cell .i{font-size:10px;color:var(--muted);font-family:var(--mono)}
+.cell b{display:block;font-size:13px}
+.cell .s{font-size:11px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.cell.hot{border-color:var(--violet);background:var(--violetSoft)}
+.steps{display:flex;gap:6px;flex-wrap:wrap}
+.step{font-size:11.5px;font-family:var(--mono);padding:4px 8px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);transition:all .2s;cursor:pointer}
+.step.on{background:var(--violet);color:#fff;border-color:var(--violet)}
+.step.done{opacity:.55}
+.buckets{display:grid;gap:6px}
+.bucket{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:8px}
+.bucket .bi{font-family:var(--mono);font-size:11.5px;color:var(--muted);text-align:right}
+.bucket .chainx{display:flex;gap:6px;align-items:center;min-height:34px;border-left:2px solid var(--line);padding-left:8px;flex-wrap:wrap}
+.kbox{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:4px 9px;font-size:12px;transition:all .3s}
+.kbox.hit{border-color:var(--violet);background:var(--violetSoft);transform:scale(1.06)}
+.queue{display:flex;gap:8px;align-items:center;min-height:56px;overflow-x:auto;padding:4px}
+.qitem{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:7px 11px;text-align:center;min-width:76px;transition:all .35s var(--ease)}
+.qitem.front{border-color:var(--info);background:var(--infoSoft)}
+.qitem b{display:block}
+.cand{display:grid;grid-template-columns:24px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-top:6px;font-size:12.5px;background:var(--panel);transition:all .3s var(--ease)}
+.cand.win{border-color:color-mix(in srgb,var(--safe) 45%,var(--line));background:var(--safeSoft)}
+.cand .ic{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:12px;background:var(--line2)}
+.cand.win .ic{background:var(--safe);color:#fff}
+.cand .ic.no{background:var(--critSoft);color:var(--crit)} .cand .ic.yes{background:var(--safeSoft);color:var(--safe)}
+.cand.win .ic.yes{background:var(--safe);color:#fff}
+.cx td:nth-child(3){font-family:var(--mono);font-size:12px;color:var(--violet)}
+
+/* Phase navigation */
+.pnum{width:22px;height:22px;flex:none;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:750;background:var(--line2);color:var(--ink2)}
+.nav.active .pnum{background:var(--brand);color:#fff}
+.pbar{display:flex;align-items:center;overflow-x:auto;padding:2px 2px 12px;margin-bottom:6px}
+.pstep{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:64px;font-size:11px;color:var(--muted);font-weight:600}
+.pstep i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--line);background:var(--panel);font-size:12px;font-weight:750;transition:all .25s var(--ease)}
+.pstep.done i{border-color:var(--brand);color:var(--brand)}
+.pstep.on i{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 0 0 4px var(--brandSoft)}
+.pstep.on{color:var(--ink)}
+.pstep:hover i{border-color:var(--brand)}
+.pline{flex:1;min-width:10px;height:2px;background:var(--line);margin-bottom:18px}
+.flowline{display:grid;grid-template-columns:1fr auto 1fr;margin-bottom:18px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.flowline .io{padding:10px 18px;font-size:12.5px;position:relative}
+.flowline .io .lab{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:650;margin-bottom:2px}
+.flowline .io.cur{background:var(--violetSoft);color:var(--violet);text-align:center}
+.flowline .io:first-child::after,.flowline .io.cur::after{content:"→";position:absolute;right:-9px;top:50%;transform:translateY(-50%);color:var(--muted);z-index:1;background:var(--panel);border-radius:50%;width:18px;height:18px;display:grid;place-items:center;font-weight:700;border:1px solid var(--line);font-size:11px}
+.pfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px;flex-wrap:wrap}
+pre.out{font-family:var(--mono);font-size:12px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:10px 12px;white-space:pre-wrap;max-height:260px;overflow:auto}
+@media (max-width:900px){.flowline{grid-template-columns:1fr}.flowline .io::after{display:none}}
+
+/* Alerts */
+.sms{background:var(--panel2);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:13px;max-width:560px}
+.sms-meta{font-size:11.5px;color:var(--muted);margin-bottom:4px;display:flex;gap:8px;align-items:center}
+
+/* Toasts & misc */
+.toasts{position:fixed;right:22px;bottom:22px;display:flex;flex-direction:column;gap:8px;z-index:40}
+.toast{background:var(--ink);color:var(--bg);padding:11px 15px;border-radius:12px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:380px;animation:tin .3s var(--ease)}
+.toast.err{background:var(--crit);color:#fff}
+@keyframes tin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+.banner{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:12px;background:var(--warnSoft);color:var(--warn);font-weight:550;font-size:13px;margin-bottom:14px;border:1px solid color-mix(in srgb,var(--warn) 30%,transparent)}
+.banner.sim{background:var(--violetSoft);color:var(--violet);border-color:color-mix(in srgb,var(--violet) 30%,transparent)}
+.banner.good{background:var(--safeSoft);color:var(--safe);border-color:transparent}
+.delta-up{color:var(--safe);font-weight:650;white-space:nowrap} .delta-down{color:var(--crit);font-weight:650;white-space:nowrap}
+.skeleton{height:96px;border-radius:14px;background:linear-gradient(90deg,var(--line2),var(--panel2),var(--line2));background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+.spin{animation:spin 1s linear infinite} @keyframes spin{to{transform:rotate(360deg)}}
+
+@media (max-width:1250px){.kpis{grid-template-columns:repeat(3,1fr)} .g-main{grid-template-columns:1fr}}
+@media (max-width:900px){.app{grid-template-columns:1fr} aside{position:fixed;left:0;transform:translateX(-100%);transition:transform .3s;width:248px} aside.open{transform:none} .g2,.g3{grid-template-columns:1fr} .kpis{grid-template-columns:repeat(2,1fr)} .view{padding:16px} .topbar{padding:12px 16px} .menu-btn{display:grid!important} .topbar .chip,.topbar .sub{display:none}}
+@media (min-width:901px){.menu-btn{display:none!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside id="aside">
+    <div class="logo">
+      <div class="logo-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.7c3.6 4.3 6 7.7 6 11a6 6 0 0 1-12 0c0-3.3 2.4-6.7 6-11z"/><path d="M9.5 14.5a2.6 2.6 0 0 0 2.5 2.5"/></svg></div>
+      <div><b>Smart Irrigation</b><span>Crop-based scheduler · DSA</span></div>
+    </div>
+    <div class="nav-label">Pipeline phases</div>
+    <div id="nav"></div>
+    <div class="aside-foot">
+      <div id="foot-gen">Loading…</div>
+      <div style="margin-top:4px">Data: <span class="mono">data/*.csv</span>, shared with the C++ phases</div>
+    </div>
+  </aside>
+  <main>
+    <div class="topbar">
+      <button class="iconbtn menu-btn" onclick="document.getElementById('aside').classList.toggle('open')" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div><h1 id="page-title">Overview</h1><div class="sub" id="page-sub"></div></div>
+      <div class="spacer"></div>
+      <span class="chip" id="live-chip" title="The dashboard re-reads the CSV files every 3 seconds"><span class="dot"></span><span id="live-text">Live</span></span>
+      <button class="chip" id="cpp-chip" onclick="go('p10')" title="Runs phase9_dashboard --json and compares results">C++ check…</button>
+      <button class="iconbtn" title="Export today's report (CSV)" onclick="location.href='/api/export_report'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></button>
+      <button class="iconbtn" title="Reset demo data" onclick="resetDemo()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+      <button class="iconbtn" title="Light / dark" onclick="toggleTheme()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    </div>
+    <div class="view" id="view"><div class="kpis"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div></div>
+  </main>
+</div>
+<div class="scrim" id="scrim" onclick="closeAll()"></div>
+<div class="drawer" id="drawer"></div>
+<div class="modal" id="modal"></div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+/* ═══════════════════════════ Utilities ═══════════════════════════ */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = (v, d=0) => Number(v).toLocaleString('en-US', {minimumFractionDigits:d, maximumFractionDigits:d});
+const L = v => nf(Math.round(v)) + ' L';
+const kL = v => nf(v/1000, 1) + ' kL';
+const pct = v => nf(v, Number.isInteger(+v) ? 0 : 1) + '%';
+const hh = h => { let H = Math.floor(h), M = Math.round((h - H) * 60); if (M === 60) { H++; M = 0; } return String(H).padStart(2,'0') + ':' + String(M).padStart(2,'0'); };
+const statusCls = s => s === 'Safe' ? 'b-safe' : s === 'Critical' ? 'b-crit' : 'b-needs';
+const statusColor = s => s === 'Safe' ? 'var(--safe)' : s === 'Critical' ? 'var(--crit)' : 'var(--warn)';
+const badge = s => `<span class="badge ${statusCls(s)}">${esc(s)}</span>`;
+const CROP_COLORS = {Rice:'#2f6fd0', Cotton:'#b8651a', Wheat:'#a88010', Tomato:'#d1453b', Maize:'#1f9d6b'};
+const cropColor = c => CROP_COLORS[c] || '#7357d6';
+const ordinal = n => n + (['st','nd','rd'][((n + 90) % 100 - 10) % 10 - 1] || 'th');
+const ICON = {
+  overview:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',
+  fields:'<path d="M3 20h18M5 20V9l7-5 7 5v11"/><path d="M9 20v-6h6v6"/>',
+  sensors:'<path d="M12 2.7c3.6 4.3 6 7.7 6 11a6 6 0 0 1-12 0c0-3.3 2.4-6.7 6-11z"/>',
+  schedule:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>',
+  dsa:'<circle cx="12" cy="5" r="2.2"/><circle cx="6" cy="13" r="2.2"/><circle cx="18" cy="13" r="2.2"/><circle cx="4" cy="20" r="1.6"/><circle cx="9" cy="20" r="1.6"/><path d="m10.6 6.6-3.2 4.6M13.4 6.6l3.2 4.6M5.4 15.1 4.5 18.4M6.8 15.1 8.3 18.4"/>',
+  whatif:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  alerts:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+};
+const icon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>`;
+const PHASES = {
+  p1:{n:1, title:'Crop & Soil Dataset', short:'Dataset', sub:'Validated crop, soil and method profiles that every later phase reads',
+      ds:'unordered_map<string, Profile>', inp:() => 'crop_profiles.csv · soil_profiles.csv · irrigation_method_profiles.csv',
+      out:() => `${S.catalog.crops.length} crops, ${S.catalog.soils.length} soils → Phase 2`},
+  p2:{n:2, title:'Farmers & Fields', short:'Fields', sub:'Each field links one farmer, one crop and one soil from Phase 1',
+      ds:'unordered_map<int, Field>', inp:() => 'Phase 1 crop & soil maps + farmers.csv, fields.csv',
+      out:() => `${S.catalog.fields.length} validated fields → Phase 3`},
+  p3:{n:3, title:'Soil-Moisture Monitoring', short:'Moisture', sub:'Newest sensor reading per field, compared with the Phase 1 crop thresholds',
+      ds:'unordered_map<int, Reading>', inp:() => 'Phase 2 fields + Phase 1 min / ideal moisture',
+      out:() => `status & deficit (${S.summary.critical} critical) → Phases 4, 5, 6`},
+  p4:{n:4, title:'Weather Advisory', short:'Weather', sub:'Forecast rain and heat turn the Phase 3 status into an action',
+      ds:'unordered_map<int, Forecast>', inp:() => 'Phase 3 status + latest forecast per field',
+      out:() => 'rain, heat & advisory → Phases 5, 6'},
+  p5:{n:5, title:'Water Requirement', short:'Water need', sub:'Litres each field needs, after the forecast rain credit',
+      ds:'linear scan O(n)', inp:() => 'Phase 3 deficit + Phase 4 rain + Phase 1 soil multiplier',
+      out:() => `${kL(S.summary.demand)} for ${S.summary.tasks} fields → Phases 6, 8`},
+  p6:{n:6, title:'Priority Scheduler', short:'Priority', sub:'A max-heap orders the irrigation tasks by urgency',
+      ds:'std::priority_queue (max-heap)', inp:() => 'Phase 5 litres + Phase 3 status + Phase 4 heat & rain',
+      out:() => `${S.summary.tasks} ranked tasks → Phase 7 queue`},
+  p7:{n:7, title:'Water Sources & Pumps', short:'Pumps', sub:'A FIFO queue hands each ranked task the earliest pump that can serve it',
+      ds:'std::queue + greedy choice', inp:() => 'Phase 6 ranked tasks + water_sources.csv',
+      out:() => `${S.summary.allocated_tasks} of ${S.summary.tasks} tasks get a pump & time → Phase 9`},
+  p8:{n:8, title:'Irrigation Methods', short:'Methods', sub:'Drip, sprinkler or flooding per crop, with run time from the Phase 5 litres',
+      ds:'unordered_map lookup', inp:() => 'Phase 1 method profiles + Phase 5 litres',
+      out:() => 'method & runtime per field → Phase 9'},
+  p9:{n:9, title:'Integrated Dashboard', short:'Dashboard', sub:'Everything from Phases 2–8 in one live view',
+      ds:'joins every phase output', inp:() => 'outputs of Phases 2–8',
+      out:() => 'daily plan, report & farmer alerts'},
+  p10:{n:10, title:'Tests & Verification', short:'Tests', sub:'C++ system tests, pipeline tests and a phase-by-phase C++ cross-check',
+      ds:'5 system + 8 pipeline tests', inp:() => 'the Phase 9 result',
+      out:() => 'a verified plan'},
+};
+const TOOLS = {whatif:['What-if Lab','Change conditions and watch every phase react, without saving'], alerts:['Farmer Alerts','Simulated SMS advisories in English and Hindi, built from Phase 9']};
+const PAGES = [...Object.entries(PHASES).map(([k, v]) => [k, v.title, v.sub]), ...Object.entries(TOOLS).map(([k, v]) => [k, ...v])];
+
+function toast(msg, err=false, ms=3800) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.innerHTML = msg;
+  $('#toasts').appendChild(t);
+  while ($('#toasts').children.length > 3) $('#toasts').firstElementChild.remove();
+  setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = 0; setTimeout(() => t.remove(), 300); }, ms);
+}
+
+async function call(method, url, body) {
+  let res;
+  try { res = await fetch(url, {method, headers:{'Content-Type':'application/json'}, body: body ? JSON.stringify(body) : undefined}); }
+  catch { throw new Error('Cannot reach the server. Is python web/app.py still running?'); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+async function api(method, url, body) {
+  try { return await call(method, url, body); } catch (e) { toast(esc(e.message), true); throw e; }
+}
+
+/* ═══════════════════════════ State ═══════════════════════════ */
+let S = null, page = 'p9', verifyRes = null, drawerField = null;
+const emptySim = () => ({moisture:{}, rain:{}, temp:{}, power:{}, litres:{}});
+let sim = emptySim(), simState = null, simTimer = null;
+let heapStep = null, dispStep = 0, lookupStep = -1, playTimer = null, dsaTab = 'heap';
+const flashIds = new Set();
+
+function setState(next, quiet=false) {
+  const prev = S; S = next;
+  if (prev && !quiet) announceChanges(prev, S);
+  heapStep = null;
+  if (page === 'whatif' && hasSim()) runSim();
+  render();
+  if (drawerField) renderDrawer();
+  verify();
+}
+
+function announceChanges(a, b) {
+  const old = Object.fromEntries(a.rows.map(r => [r.field_id, r]));
+  const msgs = [];
+  for (const r of b.rows) {
+    const o = old[r.field_id];
+    if (!o) { msgs.push(`New field <b>${esc(r.field_name)}</b> scheduled`); flashIds.add(r.field_id); continue; }
+    const parts = [];
+    if (o.status !== r.status) parts.push(`${o.status} → ${r.status}`);
+    if (o.rank !== r.rank) parts.push(`rank ${o.rank ? '#' + o.rank : '–'} → ${r.rank ? '#' + r.rank : '–'}`);
+    if (o.source_id !== r.source_id) parts.push(r.source_name ? `now ${esc(r.source_name)} ${r.time_label}` : 'no source available');
+    else if (Math.abs(o.water - r.water) > 1) parts.push(`water ${kL(o.water)} → ${kL(r.water)}`);
+    if (parts.length) { msgs.push(`<b>${esc(r.field_name)}</b>: ${parts.join(', ')}`); flashIds.add(r.field_id); }
+  }
+  if (msgs.length) toast('<div style="font-weight:700;margin-bottom:3px">Plan updated</div>' + msgs.slice(0,4).join('<br>') + (msgs.length > 4 ? `<br>+${msgs.length-4} more` : ''), false, 5500);
+  setTimeout(() => flashIds.clear(), 1800);
+}
+
+async function load() { setState(await call('GET', '/api/state'), true); }
+
+/* Live sync: whenever any CSV file changes (even an edit made outside the app), reload. */
+async function poll() {
+  try {
+    const v = await call('GET', '/api/version');
+    $('#live-chip').classList.remove('bad'); $('#live-text').textContent = 'Live';
+    if (S && v.version !== S.version) setState(await call('GET', '/api/state'));
+  } catch { $('#live-chip').classList.add('bad'); $('#live-text').textContent = 'Server offline'; }
+}
+
+async function verify() {
+  try {
+    verifyRes = await call('GET', '/api/verify');
+    const c = $('#cpp-chip');
+    c.className = 'chip ' + (!verifyRes.available ? '' : verifyRes.match ? 'ok' : 'bad');
+    c.textContent = !verifyRes.available ? 'C++ check: not built' : verifyRes.match ? '✓ C++ engine agrees' : '✕ C++ differs';
+    if (page === 'p10') render();
+  } catch {}
+}
+
+/* ═══════════════════════════ Navigation & render ═══════════════════════════ */
+function go(p, tab) {
+  page = p;
+  stopPlay();
+  $('#aside').classList.remove('open');
+  if (p === 'whatif' && hasSim()) runSim();
+  render(true);
+  window.scrollTo({top:0, behavior:'smooth'});
+  history.replaceState(null, '', '#' + p);
+}
+
+function renderNav() {
+  const crit = S ? S.summary.critical : 0;
+  const ph = Object.entries(PHASES).map(([k, v]) => `<button class="nav ${page===k?'active':''}" onclick="go('${k}')"><span class="pnum">${v.n}</span><span>${v.title}</span>${k==='p3' && crit ? `<span class="count" title="critical fields">${crit}</span>` : ''}</button>`).join('');
+  const tl = Object.entries(TOOLS).map(([k, v]) => `<button class="nav ${page===k?'active':''}" onclick="go('${k}')">${icon(k)}<span>${v[0]}</span></button>`).join('');
+  $('#nav').innerHTML = ph + '<div class="nav-label">Tools</div>' + tl;
+}
+
+function phaseBar(key) {
+  const cur = PHASES[key], n = cur.n;
+  return `<div class="pbar">${Object.entries(PHASES).map(([k, v]) => `<button class="pstep ${v.n < n ? 'done' : v.n === n ? 'on' : ''}" onclick="go('${k}')" title="Phase ${v.n}: ${v.title}"><i>${v.n}</i><span>${v.short}</span></button>`).join('<b class="pline"></b>')}</div>
+    <div class="flowline"><div class="io"><div class="lab">Receives</div>${esc(cur.inp())}</div><div class="io cur"><div class="lab">Phase ${n} uses</div><span class="mono">${esc(cur.ds)}</span></div><div class="io"><div class="lab">Passes on</div>${esc(cur.out())}</div></div>`;
+}
+function phaseFooter(key) {
+  const keys = Object.keys(PHASES), i = keys.indexOf(key), prev = keys[i - 1], next = keys[i + 1];
+  const cmd = PHASES[key].n <= 9 ? `bin\\phase9_dashboard.exe --phase ${PHASES[key].n}` : 'bin\\pipeline_tests.exe';
+  return `<div class="pfoot">${prev ? `<button class="btn" onclick="go('${prev}')">← Phase ${PHASES[prev].n}: ${PHASES[prev].title}</button>` : '<span></span>'}
+    <span class="small muted">Same step in C++: <span class="mono">${cmd}</span></span>
+    ${next ? `<button class="btn primary" onclick="go('${next}')">Phase ${PHASES[next].n}: ${PHASES[next].title} →</button>` : '<span></span>'}</div>`;
+}
+
+function render(animate=false) {
+  if (!S) return;
+  renderNav();
+  const [, title, subtitle] = PAGES.find(p => p[0] === page);
+  $('#page-title').textContent = PHASES[page] ? `Phase ${PHASES[page].n} · ${title}` : title;
+  $('#page-sub').textContent = subtitle;
+  $('#foot-gen').textContent = 'Computed ' + S.generated_at;
+  const v = $('#view');
+  v.innerHTML = (S.warnings.length ? `<div class="banner">⚠ ${S.warnings.map(esc).join(' · ')}</div>` : '') + (PHASES[page] ? phaseBar(page) : '') + VIEWS[page]() + (PHASES[page] ? phaseFooter(page) : '');
+  if (animate) { v.style.animation = 'none'; void v.offsetHeight; v.style.animation = ''; } else v.style.animation = 'none';
+  AFTER[page]?.();
+}
+
+/* ═══════════════════════════ Shared widgets ═══════════════════════════ */
+function bullet(r) {
+  const w = Math.max(0, Math.min(100, r.moisture));
+  return `<div class="bullet" title="Moisture ${pct(r.moisture)} · minimum ${r.crop_min}% · ideal ${r.crop_ideal}%">
+    <div class="zone" style="left:0;width:${r.crop_min}%;background:color-mix(in srgb,var(--crit) 10%,transparent);border-radius:99px 0 0 99px"></div>
+    <div class="zone" style="left:${r.crop_min}%;width:${r.crop_ideal - r.crop_min}%;background:color-mix(in srgb,var(--warn) 13%,transparent)"></div>
+    <div class="fill" style="width:${w}%;background:${statusColor(r.status)}"></div>
+    <div class="tick" style="left:${r.crop_min}%"></div><div class="tick" style="left:${r.crop_ideal}%"></div>
+  </div><div class="bullet-legend"><span>0</span><span>min ${r.crop_min} · ideal ${r.crop_ideal}</span><span>100%</span></div>`;
+}
+
+function kpis(s, base) {
+  const d = (k, better) => {
+    if (!base) return '';
+    const diff = s[k] - base[k];
+    if (Math.abs(diff) < 1) return '';
+    const good = better === 'up' ? diff > 0 : diff < 0;
+    return ` <span class="${good ? 'delta-up' : 'delta-down'}">${diff > 0 ? '▲' : '▼'} ${kL(Math.abs(diff))}</span>`;
+  };
+  const cov = s.demand ? Math.round(s.allocated / s.demand * 100) : 100;
+  return `<div class="kpis">
+    <div class="kpi" style="--accent:var(--brand)"><div class="lbl">Fields monitored</div><div class="val">${s.fields}</div><div class="foot">${s.safe} safe · ${s.needs} need water</div></div>
+    <div class="kpi" style="--accent:var(--crit)"><div class="lbl">Critical fields</div><div class="val" style="color:${s.critical ? 'var(--crit)' : 'inherit'}">${s.critical}</div><div class="foot">below crop minimum</div></div>
+    <div class="kpi" style="--accent:var(--info)"><div class="lbl">Water demand</div><div class="val">${nf(s.demand/1000,1)}<small>kL</small></div><div class="foot">${s.tasks} irrigation task${s.tasks===1?'':'s'}${d('demand','down')}</div></div>
+    <div class="kpi" style="--accent:var(--safe)"><div class="lbl">Scheduled</div><div class="val">${nf(s.allocated/1000,1)}<small>kL</small></div><div class="foot">${cov}% of demand${d('allocated','up')}</div></div>
+    <div class="kpi" style="--accent:var(--warn)"><div class="lbl">Unscheduled</div><div class="val" style="color:${s.unallocated > 0 ? 'var(--warn)' : 'inherit'}">${nf(s.unallocated/1000,1)}<small>kL</small></div><div class="foot">${s.tasks - s.allocated_tasks} task(s) waiting${d('unallocated','down')}</div></div>
+    <div class="kpi" style="--accent:var(--violet)"><div class="lbl">Rain credit</div><div class="val">${nf(s.rain_saved/1000,1)}<small>kL</small></div><div class="foot">water saved by forecast rain</div></div>
+  </div>`;
+}
+
+function gantt(st) {
+  const lo = Math.min(6, ...st.sources.map(s => s.start)), hi = Math.max(18, ...st.sources.map(s => s.end));
+  const span = hi - lo, x = h => (h - lo) / span * 100;
+  const rows = Object.fromEntries(st.rows.map(r => [r.field_id, r]));
+  const ticks = [], grid = [];
+  for (let h = lo; h <= hi; h += 2) { ticks.push(`<span style="left:${x(h)}%">${String(h).padStart(2,'0')}:00</span>`); grid.push(`<div class="g-grid" style="left:${x(h)}%"></div>`); }
+  return `<div>${st.sources.map(s => `
+    <div class="g-row">
+      <div><div style="font-weight:600;font-size:13px">${esc(s.name)}</div><div class="small muted">${nf(s.pump)} L/h · ${String(s.start).padStart(2,'0')}:00–${s.end}:00</div></div>
+      <div class="g-lane">${grid.join('')}
+        <div class="g-win" style="left:${x(s.start)}%;width:${x(s.end)-x(s.start)}%"></div>
+        ${s.power ? s.jobs.map(j => { const r = rows[j.field_id]; return `<div class="g-job" onclick="openField(${j.field_id})" title="${esc(r.field_name)} · ${kL(j.litres)} · ${hh(j.start)}–${hh(j.end)}" style="left:${x(j.start)}%;width:${x(j.end)-x(j.start)}%;background:${cropColor(r.crop)}">#${r.rank} ${esc(r.crop)}</div>`; }).join('')
+          : '<div class="g-off">Power unavailable</div>'}
+      </div>
+    </div>`).join('')}
+    <div class="g-axis"><div></div><div class="ticks">${ticks.join('')}</div></div></div>`;
+}
+
+function sourceBars(st) {
+  return st.sources.map(s => {
+    const used = s.litres ? s.used / s.litres * 100 : 0;
+    return `<div class="hbar"><div><div style="font-weight:600">${esc(s.name)}</div><div class="small muted">${esc(s.type)} · ${s.power ? esc(s.power_mode) : '<span style="color:var(--crit)">power off</span>'}</div></div>
+      <div class="track"><div class="seg" style="width:${used}%;background:var(--info)"></div></div>
+      <div class="num small" style="text-align:right"><b>${kL(s.remaining)}</b><div class="muted">left of ${kL(s.litres)}</div></div></div>`;
+  }).join('');
+}
+
+function spark(list, key, lo, hi, color) {
+  if (!list || list.length < 2) return '<span class="small muted">1 reading</span>';
+  const w = 120, h = 30, xs = i => i / (list.length - 1) * w, ys = v => h - (v - lo) / (hi - lo || 1) * h;
+  const pts = list.map((p, i) => `${xs(i).toFixed(1)},${ys(p[key]).toFixed(1)}`).join(' ');
+  return `<svg width="${w}" height="${h}" style="overflow:visible" aria-label="history"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${xs(list.length-1)}" cy="${ys(list.at(-1)[key])}" r="3" fill="${color}"/></svg>`;
+}
+
+const byRank = rows => [...rows].sort((a,b) => (a.rank ?? 99) - (b.rank ?? 99) || a.field_id - b.field_id);
+
+/* ═══════════════════════════ Pages ═══════════════════════════ */
+const VIEWS = {}, AFTER = {};
+
+VIEWS.p9 = () => {
+  const s = S.summary, rows = S.rows;
+  const stages = [
+    ['Phase 1','Dataset', `${S.catalog.crops.length} crops · ${S.catalog.soils.length} soils`, 'unordered_map', 'p1'],
+    ['Phase 2','Fields', `${rows.length} fields`, 'unordered_map', 'p2'],
+    ['Phase 3','Moisture', `${s.critical} critical`, 'latest reading', 'p3'],
+    ['Phase 4','Weather', `${rows.filter(r => r.advice.startsWith('Postpone')).length} postponed`, 'advisory rules', 'p4'],
+    ['Phase 5','Water need', kL(s.demand), 'O(n) scan', 'p5'],
+    ['Phase 6','Priority', `${s.tasks} in heap`, 'priority_queue', 'p6'],
+    ['Phase 7','Pumps', `${s.allocated_tasks}/${s.tasks} allocated`, 'FIFO queue', 'p7'],
+    ['Phase 8','Method', `${new Set(rows.map(r => r.method.method)).size} methods`, 'hash lookup', 'p8'],
+  ];
+  const order = byRank(rows);
+  const maxW = Math.max(...rows.map(r => r.water), 1);
+  return kpis(s) + `
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-h"><h3>How the phases connect</h3><span class="hint">Each phase feeds the next. Click one to open its page.</span></div>
+    <div class="pipeline">${stages.map((st, i) => (i ? `<div class="arrow"><svg class="flow-dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg></div>` : '') +
+      `<button class="stage" onclick="go('${st[4]}')"><div class="ph">${st[0]}</div><div class="nm">${st[1]}</div><div class="vv">${st[2]}</div><div class="ds">${st[3]}</div></button>`).join('')}</div>
+  </div>
+  <div class="card-h" style="margin:4px 2px 12px"><h3>Fields in priority order</h3><span class="hint">Click any field to follow its full decision chain</span></div>
+  <div class="tiles" style="margin-bottom:16px">${order.map(r => `
+    <button class="tile ${flashIds.has(r.field_id) ? 'flash' : ''}" onclick="openField(${r.field_id})">
+      <div class="top"><div><div class="name">${esc(r.field_name)}</div><div class="meta">${esc(r.farmer_name)} · ${esc(r.district)}</div></div>
+        <div class="rank ${r.rank ? '' : 'none'}" title="Position in the max-heap pop order">${r.rank ? '#' + r.rank : '–'}</div></div>
+      <div class="row" style="margin-top:10px;gap:6px">${badge(r.status)}<span class="badge b-plain" style="background:${cropColor(r.crop)}1f;color:${cropColor(r.crop)}">${esc(r.crop)}</span></div>
+      ${bullet(r)}
+      <div class="stats"><div><span class="muted">Moisture</span><b>${pct(r.moisture)}</b></div><div><span class="muted">Water need</span><b>${r.water ? kL(r.water) : '—'}</b></div>
+        <div><span class="muted">Rain · Temp</span><b>${r.rain} mm · ${r.temp}°</b></div><div><span class="muted">Priority score</span><b>${nf(r.score,1)}</b></div></div>
+      <div class="when">${r.source_id ? `<span style="color:var(--safe)">●</span> ${esc(r.source_name)} · <b>${r.time_label}</b>` : r.water ? `<span style="color:var(--warn)">●</span> Waiting: no source can fit ${kL(r.water)}` : `<span style="color:var(--safe)">●</span> ${esc(r.advice)}`}</div>
+    </button>`).join('')}</div>
+  <div class="grid g-main">
+    <div class="card"><div class="card-h"><h3>Today's pump timeline</h3><span class="hint">Phase 7 allocation · click a bar</span></div>${gantt(S)}</div>
+    <div class="card"><div class="card-h"><h3>Water budget</h3><span class="hint">need per field, in priority order</span></div>
+      ${order.filter(r => r.water > 0).map(r => `<div class="hbar"><div class="small"><b>${esc(r.crop)}</b> <span class="muted">#${r.rank}</span></div>
+        <div class="track"><div class="seg" style="width:${r.water/maxW*100}%;background:${r.source_id ? 'var(--safe)' : 'var(--warn)'}"></div></div>
+        <div class="num small" style="text-align:right">${kL(r.water)}</div></div>`).join('') || '<div class="empty">No irrigation needed today</div>'}
+      <div class="legend" style="margin:10px 0 18px"><span><i style="background:var(--safe)"></i>Scheduled</span><span><i style="background:var(--warn)"></i>Waiting for water</span></div>
+      <div class="card-h" style="margin-bottom:4px"><h3>Source capacity</h3></div>${sourceBars(S)}
+    </div>
+  </div>`;
+};
+
+const DSA = {};
+/* ── Phase 1: dataset ── */
+VIEWS.p1 = () => `<div class="grid g2">
+  <div class="card"><div class="card-h"><h3>Crop profiles</h3><span class="tag code">crops: unordered_map&lt;string, CropProfile&gt;</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Crop</th><th>Season</th><th class="num">Min / ideal moisture</th><th class="num">Priority weight</th><th>Note</th></tr></thead><tbody>
+    ${S.catalog.crops.map(c => `<tr><td><span class="badge b-plain" style="background:${cropColor(c.name)}1f;color:${cropColor(c.name)}">${esc(c.name)}</span></td><td>${esc(c.season)}</td><td class="num">${c.min}% / ${c.ideal}%</td><td class="num">${c.weight}</td><td class="small muted">${esc(c.note)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="small muted" style="margin-top:10px">Used by Phase 3 (min / ideal moisture), Phase 6 (priority weight) and Phase 8 (method).</div></div>
+  <div class="card"><div class="card-h"><h3>Soil profiles</h3><span class="tag code">soils: unordered_map&lt;string, SoilProfile&gt;</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Soil</th><th class="num">Water retention</th><th class="num">Irrigation ×</th><th>Note</th></tr></thead><tbody>
+    ${S.catalog.soils.map(s => `<tr><td><b>${esc(s.name)}</b></td><td class="num">${s.retention}</td><td class="num">× ${s.multiplier}</td><td class="small muted">${esc(s.note)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="small muted" style="margin-top:10px">The irrigation multiplier is used by Phase 5: sandy soil (× 1.3) needs 30% more water than alluvial soil for the same deficit.</div></div>
+</div>
+<div class="card" style="margin-top:16px"><div class="card-h"><h3>Irrigation method profiles</h3><span class="tag code">methods: unordered_map&lt;string, MethodProfile&gt;</span><span class="hint">read by Phase 8</span></div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Crop</th><th>Method</th><th class="num">Efficiency</th><th class="num">Application rate</th><th>Why</th></tr></thead><tbody>
+  ${S.catalog.methods.map(m => `<tr><td><b>${esc(m.crop)}</b></td><td>${esc(m.method)}</td><td class="num">${m.efficiency}%</td><td class="num">${nf(m.rate)} L/h</td><td class="small muted">${esc(m.rationale)}</td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="small muted" style="margin-top:10px">Loading checks every row: minimum moisture below ideal, weights above 0, and each method matching its crop. Reference data from IndianAgri and the 2024–25 Soil Health Card is in <span class="mono">data/external/</span>.</div></div>`;
+
+/* ── Phase 2: farmers & fields ── */
+VIEWS.p2 = () => {
+  const fieldsBy = {};
+  for (const f of S.catalog.fields) (fieldsBy[f.farmer_id] ||= []).push(f);
+  const rowBy = Object.fromEntries(S.rows.map(r => [r.field_id, r]));
+  return `<div class="grid g-main">
+    <div class="card"><div class="card-h"><h3>Fields</h3><span class="tag code">unordered_map&lt;int, Field&gt;</span><div class="spacer"></div><button class="btn primary sm" onclick="fieldForm()">+ Add field</button></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>ID</th><th>Field</th><th>Farmer</th><th>Crop</th><th>Soil</th><th class="num">Area</th><th></th></tr></thead><tbody>
+      ${S.catalog.fields.map(f => { const fm = S.catalog.farmers.find(x => x.id === f.farmer_id);
+        return `<tr class="click ${flashIds.has(f.id) ? 'flash' : ''}" onclick="openField(${f.id})"><td class="mono">${f.id}</td><td><b>${esc(f.name)}</b><div class="small muted">${esc(f.district)}, ${esc(f.state)}</div></td><td>${esc(fm ? fm.name : '?')}</td>
+          <td>${esc(f.crop)}</td><td>${esc(f.soil)}</td><td class="num">${f.area} ha</td>
+          <td class="num" style="white-space:nowrap" onclick="event.stopPropagation()"><button class="btn sm" onclick="fieldForm(${f.id})">Edit</button> <button class="btn sm danger" onclick="delField(${f.id})">Delete</button></td></tr>`; }).join('')}
+      </tbody></table></div>
+      <div class="small muted" style="margin-top:10px">A field is accepted only if its farmer exists and its crop and soil exist in Phase 1. A new field also needs its first moisture reading and forecast, so Phases 3 and 4 can use it straight away.</div></div>
+    <div class="card"><div class="card-h"><h3>Farmers</h3><span class="tag code">unordered_map&lt;int, Farmer&gt;</span><div class="spacer"></div><button class="btn primary sm" onclick="farmerForm()">+ Add</button></div>
+      ${S.catalog.farmers.map(f => `<div class="cand"><div class="ic mono" style="background:var(--line2)">${f.id}</div><div><b>${esc(f.name)}</b><div class="small muted">${esc(f.phone)} · ${esc(f.district)}, ${esc(f.state)}</div>
+        <div style="margin-top:4px">${(fieldsBy[f.id] || []).map(x => `<button class="badge b-muted b-plain" onclick="openField(${x.id})">${esc(x.crop)} ${x.id}</button>`).join(' ') || '<span class="muted small">no fields</span>'}</div></div>
+        <div style="white-space:nowrap"><button class="btn sm" onclick="farmerForm(${f.id})">Edit</button> <button class="btn sm danger" onclick="delFarmer(${f.id})">✕</button></div></div>`).join('')}
+    </div></div>
+    <div style="margin-top:16px">${DSA.hash()}</div>`;
+};
+
+/* ── Phase 3: moisture ── */
+VIEWS.p3 = () => `<div class="card"><div class="card-h"><h3>Latest reading per field</h3><span class="hint">drag a slider and press Save to record a new sensor reading; Phases 4–9 update at once</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th><th style="width:30%">Moisture vs crop range (Phase 1)</th><th>History</th><th>Status</th><th class="num">Deficit</th><th style="width:240px">New reading</th></tr></thead><tbody>
+    ${S.rows.map(r => `<tr class="${flashIds.has(r.field_id) ? 'flash' : ''}"><td><b>${esc(r.field_name)}</b><div class="small muted">${esc(r.crop)} · ${esc(r.recorded_at.replace('T',' ').slice(0,16))}</div></td>
+      <td><b style="font-size:15px">${pct(r.moisture)}</b>${bullet(r)}</td>
+      <td>${spark(S.history.moisture[r.field_id], 'value', 0, 100, statusColor(r.status))}</td><td>${badge(r.status)}</td><td class="num">${nf(r.deficit,1)}%</td>
+      <td><div class="row" style="flex-wrap:nowrap"><input type="range" min="0" max="100" step="1" value="${r.moisture}" oninput="this.nextElementSibling.textContent=this.value+'%'" id="m-${r.field_id}"><span class="mono" style="width:38px">${r.moisture}%</span><button class="btn sm primary" onclick="saveMoisture(${r.field_id})">Save</button></div></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="grid g3" style="margin-top:14px">
+      <div class="link" style="margin:0"><h4><span class="badge b-safe">Safe</span></h4><div class="small">moisture ≥ ideal → no water needed</div></div>
+      <div class="link" style="margin:0"><h4><span class="badge b-needs">Needs Water</span></h4><div class="small">minimum ≤ moisture &lt; ideal</div></div>
+      <div class="link" style="margin:0"><h4><span class="badge b-crit">Critical</span></h4><div class="small">moisture &lt; minimum → +100 priority in Phase 6, no rain delay</div></div>
+    </div></div>`;
+
+/* ── Phase 4: weather ── */
+VIEWS.p4 = () => `<div class="card"><div class="card-h"><h3>Forecast and advisory per field</h3><div class="spacer"></div>
+      <button class="btn primary" id="live-btn" onclick="liveWeather()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 1 0 6 16.9"/><path d="M8 19v2M12 19v2M16 19v2"/></svg>Fetch live weather</button></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th><th>Status (Phase 3)</th><th class="num">Rain</th><th class="num">Max temp</th><th class="num">Humidity</th><th class="num">Window</th><th>Source</th><th>Advisory</th><th></th></tr></thead><tbody>
+    ${S.rows.map(r => `<tr class="${flashIds.has(r.field_id) ? 'flash' : ''}"><td><b>${esc(r.field_name)}</b><div class="small muted">${esc(r.district)} · ${esc(r.condition)}</div></td><td>${badge(r.status)}</td>
+      <td class="num">${r.rain} mm</td><td class="num" style="${r.temp >= 38 ? 'color:var(--crit);font-weight:700' : ''}">${r.temp} °C</td><td class="num">${r.humidity}%</td><td class="num">${r.window} h</td>
+      <td><span class="badge ${/open-meteo/i.test(r.weather_source) ? 'b-info' : 'b-muted'} b-plain">${esc(r.weather_source)}</span><div class="small muted">${esc(r.issued_at.replace('T',' ').slice(0,16))}</div></td>
+      <td><b style="color:${r.status==='Critical'?'var(--crit)':r.advice.startsWith('Postpone')?'var(--info)':r.status==='Safe'?'var(--safe)':'var(--warn)'}">${esc(r.advice)}</b><div class="small muted" style="max-width:280px">${esc(r.advice_reason)}</div></td>
+      <td><button class="btn sm" onclick="weatherForm(${r.field_id})">Edit</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="formula" style="margin-top:12px;white-space:normal">if Critical → Irrigate immediately · if Safe → Monitor only · if ≥ 10 mm rain within 24 h → Postpone for rain · if ≥ 38 °C and &lt; 5 mm rain → Irrigate soon (heat alert) · else → Schedule irrigation</div>
+    <div class="small muted" style="margin-top:8px">Rain also reduces the water need in Phase 5 and the priority score in Phase 6; heat above 30 °C raises the score.</div></div>`;
+
+/* ── Phase 5: water requirement ── */
+VIEWS.p5 = () => {
+  const maxW = Math.max(...S.rows.map(r => r.gross), 1);
+  return `<div class="card"><div class="card-h"><h3>Water needed per field</h3><span class="hint">click a row for the full formula</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th><th>Status</th><th class="num">Deficit (P3)</th><th class="num">Area</th><th class="num">Soil × (P1)</th><th class="num">Gross</th><th class="num">Rain (P4)</th><th class="num">Rain credit</th><th class="num">Recommended</th><th style="width:16%"></th></tr></thead><tbody>
+    ${S.rows.map(r => `<tr class="click ${flashIds.has(r.field_id) ? 'flash' : ''}" onclick="openField(${r.field_id})"><td><b>${esc(r.field_name)}</b><div class="small muted">${esc(r.crop)} · ${esc(r.soil)}</div></td><td>${badge(r.status)}</td>
+      <td class="num">${nf(r.deficit,1)}%</td><td class="num">${r.area} ha</td><td class="num">× ${r.soil_multiplier}</td><td class="num">${L(r.gross)}</td><td class="num">${r.rain} mm</td>
+      <td class="num" style="color:var(--info)">${r.credit ? '−' + L(r.credit) : r.status === 'Critical' && r.rain ? '<span class="small muted">not applied</span>' : '—'}</td><td class="num"><b>${r.water ? L(r.water) : '0 L'}</b></td>
+      <td><div class="track" style="height:10px;border-radius:99px;background:var(--line2);overflow:hidden;display:flex"><div style="width:${(r.water)/maxW*100}%;background:${statusColor(r.status)}"></div><div style="width:${r.credit/maxW*100}%;background:var(--info);opacity:.45"></div></div></td></tr>`).join('')}
+    <tr><td colspan="8"><b>Total demand passed to Phase 6</b></td><td class="num"><b>${L(S.summary.demand)}</b></td><td></td></tr></tbody></table></div></div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><div class="card-h"><h3>Formula</h3></div><div class="formula" style="white-space:normal;line-height:1.9">
+      gross = deficit % × area (ha) × <b>10,000</b> L × soil multiplier<br>
+      rain volume = rain (mm) × area (ha) × 10,000 L × <b>0.75</b> effective<br>
+      rain credit = min(gross, rain volume) · <b>0</b> for critical fields<br>
+      recommended = gross − credit · <b>0</b> for safe fields</div></div>
+    <div class="card"><div class="card-h"><h3>Why 0.75?</h3></div><div class="small" style="line-height:1.7">Only about three quarters of forecast rain soaks into the root zone; the rest runs off or evaporates. Critical fields never wait for rain, so their credit is not applied. ${S.summary.rain_saved ? `Today the forecast saves <b>${kL(S.summary.rain_saved)}</b>.` : 'Today no rain credit applies.'}</div></div>
+  </div>`;
+};
+
+/* ── Phase 6: priority heap ── */
+VIEWS.p6 = () => `${DSA.heap()}
+  <div class="card" style="margin-top:16px"><div class="card-h"><h3>Score breakdown</h3><span class="hint">built from Phases 3, 4 and 5</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="num">Rank</th><th>Field</th><th class="num">Deficit × weight × 10</th><th class="num">Critical</th><th class="num">Heat</th><th class="num">Rain</th><th class="num">Score</th><th class="num">Litres (P5)</th></tr></thead><tbody>
+    ${byRank(S.rows).map(r => { const part = k => (r.score_parts.find(p => p.label.startsWith(k)) || {value:0}).value;
+      return `<tr class="click" style="${r.rank ? '' : 'opacity:.55'}" onclick="openField(${r.field_id})"><td class="num">${r.rank ? '#' + r.rank : '–'}</td><td><b>${esc(r.field_name)}</b> ${badge(r.status)}</td>
+        <td class="num">${nf(part('Deficit'),1)}</td><td class="num">${part('Critical') ? '+100' : '—'}</td><td class="num">${part('Heat') ? '+' + nf(part('Heat'),1) : '—'}</td><td class="num" style="color:var(--info)">${part('Near-term') ? nf(part('Near-term'),1) : '—'}</td>
+        <td class="num"><b>${nf(r.score,1)}</b></td><td class="num">${r.water ? L(r.water) : 'not queued'}</td></tr>`; }).join('')}
+    </tbody></table></div></div>`;
+
+/* ── Phase 7: pumps ── */
+VIEWS.p7 = () => `${DSA.queue()}
+  <div class="grid g-main" style="margin-top:16px">
+    <div class="card"><div class="card-h"><h3>Resulting pump timeline</h3><span class="hint">click a bar to open the field</span></div>${gantt(S)}</div>
+    <div class="card"><div class="card-h"><h3>Water sources</h3><span class="tag code">vector&lt;SourceRuntime&gt;</span><span class="hint">changes are saved</span></div>
+      ${S.sources.map(s => `<div style="padding:10px 0;border-bottom:1px solid var(--line2)">
+        <div class="row"><b>${esc(s.name)}</b><span class="badge b-muted b-plain">${esc(s.type)}</span><div class="spacer"></div>
+          <span class="small muted">Power</span><button class="switch ${s.power ? 'on' : ''}" onclick="setSource(${s.id},{power:${!s.power}})" aria-label="Toggle power"></button></div>
+        <div class="small muted" style="margin:3px 0 6px">${esc(s.power_mode)} · pump ${nf(s.pump)} L/h · open ${String(s.start).padStart(2,'0')}:00–${s.end}:00 · ${s.jobs.length} job(s)</div>
+        <div class="row" style="flex-wrap:nowrap"><span class="small muted" style="width:62px">Stored</span><input type="range" min="0" max="500000" step="5000" value="${s.litres}" oninput="this.nextElementSibling.textContent=(this.value/1000).toFixed(0)+' kL'" onchange="setSource(${s.id},{litres:+this.value})"><span class="mono" style="width:70px;flex:none;white-space:nowrap;text-align:right">${nf(s.litres/1000)} kL</span></div>
+        <div class="small" style="margin-top:4px">Used ${kL(s.used)} · <b>${kL(s.remaining)}</b> left</div></div>`).join('')}
+    </div></div>`;
+
+/* ── Phase 8: methods ── */
+VIEWS.p8 = () => `<div class="card"><div class="card-h"><h3>Method and run time per field</h3><span class="hint">runtime = litres from Phase 5 ÷ application rate from Phase 1</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th><th>Method</th><th class="num">Efficiency</th><th class="num">Litres (P5)</th><th class="num">Rate</th><th class="num">Runtime</th><th class="num">vs flooding</th><th>Guidance</th></tr></thead><tbody>
+    ${S.rows.map(r => `<tr class="click" onclick="openField(${r.field_id})"><td><b>${esc(r.field_name)}</b><div class="small muted">${esc(r.crop)} · ${esc(r.soil)}</div></td><td><b>${esc(r.method.method)}</b></td><td class="num">${r.method.efficiency}%</td>
+      <td class="num">${r.water ? L(r.water) : '—'}</td><td class="num">${nf(r.method.rate)} L/h</td><td class="num"><b>${r.water ? nf(r.method.hours,2) + ' h' : '—'}</b></td>
+      <td class="num" style="color:var(--safe)">${r.method.saving_vs_flood > 1 ? '−' + kL(r.method.saving_vs_flood) : '—'}</td><td class="small muted" style="max-width:300px">${esc(r.method.guidance)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="small muted" style="margin-top:10px">"vs flooding" estimates how much more water plain flooding (60% efficient) would need to deliver the same water to the roots.</div></div>`;
+
+/* ── Phase 10: tests & verification ── */
+let testRes = null;
+VIEWS.p10 = () => `<div class="grid g2">
+  <div class="card"><div class="card-h"><h3>C++ test programs</h3><div class="spacer"></div><button class="btn primary sm" id="test-btn" onclick="runTests()">▶ Run tests</button></div>
+    ${testRes ? testRes.map(t => `<div style="margin-bottom:12px"><div class="row" style="margin-bottom:6px"><b class="mono">${esc(t.name)}</b>${t.available ? (t.passed ? '<span class="badge b-safe">passed</span>' : '<span class="badge b-crit">failed</span>') : '<span class="badge b-muted">not built</span>'}</div><pre class="out">${esc(t.output)}</pre></div>`).join('')
+      : `<div class="small" style="line-height:1.8"><b>phase10_system_tests</b>: 5 tests of the core rules (critical overrides rain, rain postpones, heap order, limited water, pump unavailable).<br><b>pipeline_tests</b>: 8 tests that run the connected phases 1 → 9 on the demo data and check what each phase hands to the next.</div>`}
+  </div>
+  ${DSA.verify()}
+</div>
+<div style="margin-top:16px">${DSA.cx()}</div>`;
+async function runTests() {
+  const b = $('#test-btn'); if (b) { b.disabled = true; b.textContent = 'Running…'; }
+  try { testRes = (await api('POST', '/api/tests')).results; } catch {}
+  render();
+}
+
+
+function heapTree(arr, hot) {
+  const W = 620, levelH = 80, n = arr.length;
+  if (!n) return `<div class="empty" style="height:150px;display:grid;place-items:center">Heap is empty: every task has been popped</div>`;
+  const depth = Math.floor(Math.log2(n)) + 1, H = depth * levelH + 12;
+  const pos = i => { const lv = Math.floor(Math.log2(i + 1)), idx = i - (2 ** lv - 1), cnt = 2 ** lv; return [(idx + .5) / cnt * W, 52 + lv * levelH]; };
+  const rows = Object.fromEntries(S.rows.map(r => [r.field_id, r]));
+  let edges = '', nodes = '';
+  arr.forEach((t, i) => {
+    const [x, y] = pos(i);
+    if (i) { const [px, py] = pos((i - 1) >> 1); edges += `<line x1="${px}" y1="${py}" x2="${x}" y2="${y}" stroke="var(--line)" stroke-width="2"/>`; }
+    const r = rows[t.field_id], isHot = t.field_id === hot;
+    nodes += `<g style="cursor:pointer" onclick="openField(${t.field_id})"><circle cx="${x}" cy="${y}" r="${isHot ? 30 : 27}" fill="${isHot ? 'var(--violetSoft)' : 'var(--panel)'}" stroke="${isHot ? 'var(--violet)' : cropColor(r?.crop)}" stroke-width="${isHot ? 4 : 2.5}"/>
+      <text x="${x}" y="${y - 2}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">${t.field_id}</text>
+      <text x="${x}" y="${y + 13}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${nf(t.score,1)}</text>
+      <text x="${x}" y="${y - 35}" text-anchor="middle" font-size="10" fill="var(--muted)">[${i}]</text></g>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-height:330px">${edges}${nodes}</svg>`;
+}
+
+DSA.heap = () => {
+  const tr = S.dsa.heap_trace;
+  if (!tr.length) return '<div class="card empty">No field needs water, so the heap stays empty.</div>';
+  if (heapStep === null || heapStep >= tr.length) heapStep = tr.filter(t => t.op === 'push').length - 1;
+  const st = tr[heapStep];
+  const pushes = tr.filter(t => t.op === 'push').length;
+  const popped = tr.slice(0, heapStep + 1).filter(t => t.op === 'pop');
+  return `<div class="grid g-main">
+    <div class="card"><div class="card-h"><h3>Priority max-heap</h3><span class="tag code">std::priority_queue&lt;Task&gt;</span><div class="spacer"></div>
+        <button class="btn sm" onclick="heapGo(-1)">‹ Prev</button><button class="btn sm primary" onclick="togglePlay()">${playTimer ? '❚❚ Pause' : '▶ Play'}</button><button class="btn sm" onclick="heapGo(1)">Next ›</button></div>
+      <div class="steps">${tr.map((t,i) => `<span class="step ${i===heapStep?'on':i<heapStep?'done':''}" onclick="heapStep=${i};stopPlay();render()">${t.op}(${t.field_id})</span>`).join('')}</div>
+      <div style="font-size:13px;margin:12px 0 2px"><b>Step ${heapStep + 1} of ${tr.length}:</b> ${st.op === 'push'
+        ? `push field <b>${st.field_id}</b> (score ${nf(st.score,1)}) at the end of the array, then <i>sift up</i> while it beats its parent.`
+        : `pop the root, field <b>${st.field_id}</b> (score ${nf(st.score,1)}), which becomes rank <b>#${popped.length}</b>. The last item moves to the root and <i>sifts down</i>.`}</div>
+      ${heapTree(st.heap, st.op === 'push' ? st.field_id : null)}
+      <div class="small muted" style="margin-top:4px">Array view: the children of index i are 2i+1 and 2i+2.</div>
+      <div class="heap-arr">${st.heap.map((t,i) => `<div class="cell ${st.op==='push' && t.field_id===st.field_id?'hot':''}"><div class="i">[${i}]</div><b>${t.field_id}</b><div class="s">${nf(t.score,1)}</div></div>`).join('') || '<span class="muted small">empty</span>'}</div>
+    </div>
+    <div class="card"><div class="card-h"><h3>Pop order = schedule rank</h3></div>
+      ${S.dsa.pop_order.map((fid, i) => { const r = S.rows.find(x => x.field_id === fid); const shown = i < popped.length;
+        return `<div class="cand ${shown ? 'win' : ''}" style="opacity:${shown ? 1 : .45}"><div class="ic">${i+1}</div><div><b>${esc(r.field_name)}</b><div class="small muted">${esc(r.status)} · score ${nf(r.score,1)}</div></div><div class="small">${kL(r.water)}</div></div>`; }).join('')}
+      <div class="formula" style="margin-top:14px;white-space:normal">score = deficit × crop weight × 10<br>&nbsp;&nbsp;+ <b>100</b> if critical<br>&nbsp;&nbsp;+ 2 × (max temp − 30) if hotter than 30 °C<br>&nbsp;&nbsp;− min(30, 1.5 × rain mm) if rain within 24 h<br>ties → lower field ID first</div>
+      <div class="small muted" style="margin-top:10px">${pushes} pushes and ${pushes} pops used ${S.dsa.heap_comparisons} comparisons. Each operation is O(log k), so the most urgent field is always found without rescanning every task.</div>
+    </div></div>`;
+};
+
+DSA.queue = () => {
+  const ds = S.dsa.dispatch;
+  if (!ds.length) return '<div class="card empty">No tasks to dispatch: every field is safe.</div>';
+  dispStep = Math.min(dispStep, ds.length - 1);
+  const d = ds[dispStep];
+  const r = S.rows.find(x => x.field_id === d.field_id);
+  const waiting = [d.field_id, ...d.queue_after];
+  return `<div class="grid g-main">
+    <div class="card"><div class="card-h"><h3>FIFO dispatch queue</h3><span class="tag code">std::queue&lt;Task&gt;</span><div class="spacer"></div>
+      <button class="btn sm" onclick="dispStep=Math.max(0,dispStep-1);render()">‹ Prev</button><button class="btn sm primary" onclick="dispStep=(dispStep+1)%${ds.length};render()">Next task ›</button></div>
+      <div class="small muted">Front of the queue on the left</div>
+      <div class="queue">${waiting.map((fid,i) => { const q = S.rows.find(x => x.field_id === fid); return `<div class="qitem ${i===0?'front':''}"><b>#${q.rank} · ${fid}</b><span class="small muted">${esc(q.crop)}</span></div>`; }).join('<span class="muted">←</span>')}</div>
+      <div style="margin:12px 0 4px;font-size:13px"><b class="mono">dequeue()</b> gives field <b>${d.field_id}</b> (${esc(r.field_name)}), which needs <b>${L(d.water)}</b>. Each source is checked:</div>
+      ${d.candidates.map(c => `<div class="cand ${d.chosen===c.source_id?'win':''}"><div class="ic ${c.ok?'yes':'no'}">${d.chosen===c.source_id?'★':c.ok?'✓':'✕'}</div>
+        <div><b>${esc(c.name)}</b><div class="small muted">${c.ok ? `could run ${hh(c.start)}–${hh(c.end)}, leaving ${kL(c.remaining_after)}` : esc(c.reason)}</div></div>
+        <div class="small">${d.chosen===c.source_id ? '<b style="color:var(--safe)">chosen</b>' : c.ok ? 'feasible' : 'rejected'}</div></div>`).join('')}
+      <div style="margin-top:10px;font-size:13px">${d.chosen ? `Result: <b>${esc(r.source_name)}</b>, ${r.time_label}.` : `<span style="color:var(--warn);font-weight:650">No source can fit this task, so it stays unallocated.</span>`}</div>
+    </div>
+    <div class="card"><div class="card-h"><h3>Greedy source choice</h3></div>
+      <div class="formula" style="white-space:normal;line-height:1.8">for each task in queue order:<br>&nbsp;&nbsp;skip a source if its power is off<br>&nbsp;&nbsp;skip it if water left &lt; need<br>&nbsp;&nbsp;start = max(next free hour, window start)<br>&nbsp;&nbsp;skip it if start + need ÷ pump &gt; window end<br>&nbsp;&nbsp;pick the <b>earliest start</b>, then the <b>least water left</b>, then the lowest ID</div>
+      <div class="small muted" style="margin-top:12px">Higher-priority fields pick a source first. The queue keeps that order fixed while sources are assigned, in O(k × s) for k tasks and s sources.</div>
+      <div class="steps" style="margin-top:14px">${ds.map((x,i) => `<span class="step ${i===dispStep?'on':''}" onclick="dispStep=${i};render()">task ${i+1}: field ${x.field_id} ${x.chosen ? '✓' : '✕'}</span>`).join('')}</div>
+    </div></div>`;
+};
+
+DSA.hash = () => {
+  const B = 7, keys = S.catalog.fields.map(f => f.id);
+  const buckets = Array.from({length:B}, () => []);
+  keys.forEach(k => buckets[k % B].push(k));
+  const lk = S.dsa.lookups, maps = {};
+  lk.forEach(l => { maps[l.map] ||= 0; maps[l.map]++; });
+  const cur = lookupStep >= 0 ? lk[lookupStep] : null;
+  const hotKey = cur && typeof cur.key === 'number' && cur.map !== 'farmers' ? cur.key : null;
+  return `<div class="grid g-main">
+    <div class="card"><div class="card-h"><h3>fields: unordered_map&lt;int, Field&gt;</h3><span class="hint">shown with ${B} buckets · bucket = id mod ${B}</span></div>
+      <div class="buckets">${buckets.map((b,i) => `<div class="bucket"><div class="bi">[${i}]</div><div class="chainx">${b.map(k => `<span class="kbox ${hotKey===k?'hit':''}">${k} → ${esc(S.catalog.fields.find(f=>f.id===k).crop)}</span>`).join('<span class="muted">→</span>') || '<span class="muted small">empty</span>'}</div></div>`).join('')}</div>
+      <div class="small muted" style="margin-top:12px">In GCC, std::hash&lt;int&gt; returns the number itself, so a key's bucket is id mod bucket count. A lookup hashes once and scans one short chain: O(1) on average. Keys that collide share a chain. Add fields to see chains grow.</div>
+    </div>
+    <div class="card"><div class="card-h"><h3>Lookups while joining data</h3><div class="spacer"></div><button class="btn sm primary" onclick="stepLookup()">Next lookup ›</button></div>
+      ${cur ? `<div class="formula" style="margin-bottom:10px">${cur.map}.find(${typeof cur.key === 'string' ? '"' + esc(cur.key) + '"' : cur.key}) → <b>${cur.hit ? 'found' : 'missing'}</b> · lookup ${lookupStep+1} of ${lk.length}</div>` : '<div class="small muted" style="margin-bottom:10px">Step through the lookups the engine makes for every field.</div>'}
+      <table class="tbl"><thead><tr><th>Map</th><th>Key</th><th class="num">Lookups</th></tr></thead><tbody>
+      ${Object.entries(maps).map(([m,n]) => `<tr style="${cur && cur.map===m ? 'background:var(--violetSoft)' : ''}"><td class="mono">${m}</td><td class="small">${['crops','soils','methods'].includes(m) ? 'crop / soil name' : m === 'farmers' ? 'farmer ID' : 'field ID'}</td><td class="num">${n}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="small muted" style="margin-top:10px">${lk.length} lookups for ${S.rows.length} fields. With plain lists, each one would be a linear search costing O(n).</div>
+    </div></div>`;
+};
+
+DSA.cx = () => `<div class="card"><div class="card-h"><h3>Complexity of one planning run</h3><span class="hint">n fields, k irrigation tasks, s water sources</span></div>
+  <div class="tbl-wrap"><table class="tbl cx"><thead><tr><th>Step</th><th>Data structure</th><th>Time</th><th>This run</th></tr></thead><tbody>
+  ${S.dsa.complexity.map(c => `<tr><td><b>${esc(c.step)}</b></td><td>${esc(c.ds)}</td><td>${esc(c.time)}</td><td class="small muted">${esc(c.detail)}</td></tr>`).join('')}
+  <tr><td><b>Whole run</b></td><td></td><td>O(n + k log k + k·s)</td><td class="small muted">extra space O(n + s)</td></tr></tbody></table></div>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="link" style="margin:0"><h4>Why a hash map?</h4><div class="small">Every field needs its farmer, crop, soil, latest reading and forecast. Hash maps return each one in O(1) average time.</div></div>
+    <div class="link" style="margin:0"><h4>Why a max-heap?</h4><div class="small">We always want the most urgent remaining field. A heap returns it in O(log k), and new tasks can be pushed without sorting everything again.</div></div>
+    <div class="link" style="margin:0"><h4>Why a queue?</h4><div class="small">Once ranked, tasks are served first in, first out, so pumps are assigned strictly in priority order and no task is skipped or repeated.</div></div>
+  </div></div>`;
+
+DSA.verify = () => {
+  const v = verifyRes;
+  if (!v) return '<div class="card empty">Checking…</div>';
+  const ph = [[3,'Status'],[4,'Advice'],[5,'Water'],[6,'Priority'],[7,'Pump & time'],[8,'Method']];
+  return `<div class="card"><div class="card-h"><h3>C++ pipeline cross-check</h3><div class="spacer"></div><button class="btn sm" onclick="verify()">Run again</button></div>
+    <div class="banner ${v.match ? 'good' : 'sim'}">${v.match ? '✓' : v.available ? '✕' : 'ℹ'} ${esc(v.message)}</div>
+    ${v.checks ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th>${ph.map(([n,t]) => `<th style="text-align:center">P${n}<div class="small muted" style="font-weight:500">${t}</div></th>`).join('')}</tr></thead><tbody>
+      ${v.checks.map(c => `<tr><td class="mono">${c.field_id}</td>${ph.map(([n]) => `<td style="text-align:center;font-weight:800;color:${c.phases && c.phases[n] ? 'var(--safe)' : 'var(--crit)'}">${c.phases && c.phases[n] ? '✓' : '✕'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+    <div class="small muted" style="margin-top:10px">Runs <span class="mono">${esc(v.binary || 'phase9_dashboard')} --json</span> (the connected C++ pipeline) on the same CSV files and compares each phase's output with the web engine, after every change.</div></div>`;
+};
+
+function heapGo(d) { const n = S.dsa.heap_trace.length; stopPlay(); heapStep = Math.max(0, Math.min(n - 1, heapStep + d)); render(); }
+function stopPlay() { clearInterval(playTimer); playTimer = null; }
+function togglePlay() {
+  if (playTimer) { stopPlay(); render(); return; }
+  const n = S.dsa.heap_trace.length;
+  if (heapStep >= n - 1) heapStep = -1;
+  heapStep++;
+  playTimer = setInterval(() => { if (heapStep >= n - 1) { stopPlay(); render(); return; } heapStep++; render(); }, 1100);
+  render();
+}
+function stepLookup() { lookupStep = (lookupStep + 1) % S.dsa.lookups.length; render(); }
+
+/* ── What-if lab ── */
+const hasSim = () => Object.values(sim).some(o => Object.keys(o).length);
+VIEWS.whatif = () => {
+  const st = simState || S;
+  const base = Object.fromEntries(S.rows.map(r => [r.field_id, r]));
+  const changed = hasSim();
+  const sl = (k, id, v, lo, hi, step, unit) => `<div class="row" style="flex-wrap:nowrap;gap:8px"><input type="range" data-k="${k}-${id}" min="${lo}" max="${hi}" step="${step}" value="${v}" oninput="simSet('${k}',${id},+this.value,this)"><span class="mono" style="width:${unit === 'kL' ? 64 : 48}px;flex:none;text-align:right">${unit === 'kL' ? nf(v/1000) + ' kL' : v + unit}</span></div>`;
+  return `${changed ? `<div class="banner sim">Simulation only. Nothing is saved until you choose to. <div class="spacer"></div><button class="btn sm" onclick="resetSim()">Reset</button><button class="btn sm primary" onclick="applySim()">Save as real readings</button></div>`
+    : `<div class="banner sim">Move any slider. The real engine re-plans instantly, in memory only.</div>`}
+  ${kpis(st.summary, changed ? S.summary : null)}
+  <div class="grid g-main">
+    <div class="card"><div class="card-h"><h3>Field conditions</h3><span class="hint">soil moisture, forecast rain and temperature</span></div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Field</th><th>Moisture</th><th>Rain (mm)</th><th>Max temp</th></tr></thead><tbody>
+      ${S.rows.map(r => { const s = st.rows.find(x => x.field_id === r.field_id) || r;
+        return `<tr><td style="min-width:130px"><b>${esc(r.crop)}</b> <span class="muted small">${r.field_id}</span><div style="margin-top:3px">${badge(s.status)}</div></td>
+          <td style="min-width:150px">${sl('moisture', r.field_id, sim.moisture[r.field_id] ?? r.moisture, 0, 100, 1, '%')}</td>
+          <td style="min-width:150px">${sl('rain', r.field_id, sim.rain[r.field_id] ?? r.rain, 0, 40, 1, '')}</td>
+          <td style="min-width:150px">${sl('temp', r.field_id, sim.temp[r.field_id] ?? r.temp, 15, 48, 1, '°')}</td></tr>`; }).join('')}
+      </tbody></table></div>
+      <div class="card-h" style="margin:18px 0 6px"><h3>Water sources</h3><span class="hint">power and stored water</span></div>
+      ${S.sources.map(s => { const p = sim.power[s.id] ?? s.power, l = sim.litres[s.id] ?? s.litres;
+        return `<div class="row" style="flex-wrap:nowrap;padding:6px 0"><div style="width:180px;flex:none"><b>${esc(s.name)}</b></div><button class="switch ${p?'on':''}" onclick="simSet('power',${s.id},${!p})" aria-label="Toggle power"></button>
+          <div style="flex:1">${sl('litres', s.id, l, 0, 500000, 5000, 'kL')}</div></div>`; }).join('')}
+    </div>
+    <div class="card"><div class="card-h"><h3>Resulting priority order</h3><span class="hint">computed by the same engine</span></div>
+      ${byRank(st.rows).map(r => { const b = base[r.field_id] || {}; const mv = b.rank && r.rank ? b.rank - r.rank : 0;
+        return `<div class="cand ${r.source_id ? 'win' : ''}" style="${r.rank ? '' : 'opacity:.6'}"><div class="ic" style="background:var(--violetSoft);color:var(--violet)">${r.rank ?? '–'}</div>
+          <div><b>${esc(r.field_name)}</b> ${mv > 0 ? `<span class="delta-up small">▲${mv}</span>` : mv < 0 ? `<span class="delta-down small">▼${-mv}</span>` : (!b.rank && r.rank) ? '<span class="delta-down small">new</span>' : ''}
+            <div class="small muted">${esc(r.status)} · score ${nf(r.score,1)} · ${r.water ? kL(r.water) : 'no water needed'}</div></div>
+          <div class="small" style="text-align:right">${r.source_id ? `<b>${r.time_label}</b><div class="muted">${esc(r.source_name)}</div>` : r.water ? '<span style="color:var(--warn);font-weight:650">unallocated</span>' : ''}</div></div>`; }).join('')}
+      <div class="card-h" style="margin:18px 0 6px"><h3>Timeline</h3></div>${gantt(st)}
+    </div></div>`;
+};
+
+function simSet(kind, id, val, el) {
+  sim[kind][id] = val;
+  if (el) el.nextElementSibling.textContent = kind === 'litres' ? nf(val/1000) + ' kL' : val + (kind === 'moisture' ? '%' : kind === 'temp' ? '°' : '');
+  clearTimeout(simTimer);
+  simTimer = setTimeout(runSim, kind === 'power' ? 0 : 120);
+}
+let simSeq = 0;
+async function runSim() {
+  if (!hasSim()) { simState = null; if (page === 'whatif') renderKeepFocus(); return; }
+  const seq = ++simSeq;
+  try {
+    const st = await call('POST', '/api/simulate', {overrides: sim});
+    if (seq !== simSeq) return;
+    simState = st;
+    if (page === 'whatif') renderKeepFocus();
+  } catch (e) { toast(esc(e.message), true); }
+}
+function renderKeepFocus() {
+  // Re-render but keep the slider being dragged under the pointer.
+  const a = document.activeElement, key = a && a.dataset ? a.dataset.k : null;
+  render();
+  if (key) document.querySelector(`[data-k="${key}"]`)?.focus();
+}
+function resetSim() { sim = emptySim(); simState = null; if (page === 'whatif') render(); }
+async function applySim() {
+  const s = await api('POST', '/api/apply_whatif', {overrides: sim});
+  sim = emptySim(); simState = null;
+  setState(s); toast('Scenario saved to the CSV files, so the C++ programs see it too.');
+}
+
+/* ── Alerts ── */
+let alertLang = 'en', alertPreview = [], alertLog = [];
+VIEWS.alerts = () => `<div class="grid g2">
+  <div class="card"><div class="card-h"><h3>Message preview</h3><span class="hint">built from the live plan</span><div class="spacer"></div>
+    <div class="seg-tabs"><button class="${alertLang==='en'?'on':''}" onclick="setLang('en')">English</button><button class="${alertLang==='hi'?'on':''}" onclick="setLang('hi')">हिन्दी</button></div></div>
+    ${alertPreview.map(a => `<div style="margin-bottom:12px"><div class="sms-meta"><b>${esc(a.farmer_name)}</b> · ${esc(a.phone)} ${badge(a.status)}<div class="spacer"></div><button class="btn sm" onclick="sendAlerts(${a.field_id})">Send</button></div><div class="sms">${esc(a.text)}</div></div>`).join('') || '<div class="empty">Loading…</div>'}
+    <button class="btn primary" onclick="sendAlerts()">Send to every farmer who needs water</button></div>
+  <div class="card"><div class="card-h"><h3>Sent log</h3><span class="hint">simulated · saved in web/alert_log.json</span><div class="spacer"></div><button class="btn sm danger" onclick="clearAlerts()">Clear</button></div>
+    ${alertLog.length ? alertLog.slice(0, 30).map(a => `<div style="margin-bottom:12px"><div class="sms-meta">${esc(a.timestamp)} · to <b>${esc(a.farmer_name)}</b> ${a.status ? badge(a.status) : ''}</div><div class="sms">${esc(a.message)}</div></div>`).join('') : '<div class="empty">No alerts sent yet</div>'}
+  </div></div>`;
+let alertsFor = null;
+AFTER.alerts = () => { if (alertsFor !== S.version + alertLang) { alertsFor = S.version + alertLang; loadAlerts(); } };
+async function loadAlerts() {
+  [alertPreview, alertLog] = await Promise.all([call('GET', '/api/alerts/preview?lang=' + alertLang), call('GET', '/api/alerts')]);
+  if (page === 'alerts') render();
+}
+function setLang(l) { alertLang = l; render(); }
+async function sendAlerts(fid) { const r = await api('POST', '/api/alerts/send', {lang: alertLang, field_id: fid}); alertLog = r.alerts; toast(`${r.sent} alert(s) sent (simulated)`); render(); }
+async function clearAlerts() { await api('POST', '/api/alerts/clear'); alertLog = []; render(); }
+
+/* ═══════════════════════════ Field drawer: the whole chain for one field ═══════════════════════════ */
+function openField(fid) {
+  drawerField = fid;
+  renderDrawer();
+  $('#drawer').classList.add('show'); $('#scrim').classList.add('show');
+}
+function renderDrawer() {
+  const r = S.rows.find(x => x.field_id === drawerField);
+  if (!r) { closeAll(); return; }
+  const d = S.dsa.dispatch.find(x => x.field_id === r.field_id);
+  const fm = S.catalog.farmers.find(f => f.id === r.farmer_id) || {};
+  const raw = r.score_parts.reduce((a, p) => a + p.value, 0);
+  const scroll = $('#drawer .drawer-b')?.scrollTop || 0;
+  $('#drawer').innerHTML = `<div class="drawer-h"><div style="flex:1"><div class="small muted">Field ${r.field_id} · ${esc(r.district)}, ${esc(r.state)}</div><div style="font-size:18px;font-weight:700;letter-spacing:-.02em">${esc(r.field_name)}</div>
+      <div class="row" style="margin-top:6px;gap:6px">${badge(r.status)}<span class="badge b-info b-plain">${r.rank ? 'Priority #' + r.rank : 'Not queued'}</span>${r.source_id ? `<span class="badge b-safe b-plain">${esc(r.source_name)} · ${r.time_label}</span>` : r.water ? '<span class="badge b-needs b-plain">Unallocated</span>' : ''}</div></div>
+      <button class="iconbtn" onclick="closeAll()" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="drawer-b"><div class="chain">
+      <div class="link" data-n="1"><h4>Farmer <span class="tag code">farmers.find(${r.farmer_id})</span></h4><dl class="kv"><dt>Name</dt><dd>${esc(fm.name)}</dd><dt>Phone</dt><dd>${esc(fm.phone)}</dd><dt>District</dt><dd>${esc(fm.district)}, ${esc(fm.state)}</dd></dl></div>
+      <div class="link" data-n="2"><h4>Crop & soil <span class="tag code">crops.find("${esc(r.crop)}")</span></h4><dl class="kv"><dt>Crop</dt><dd>${esc(r.crop)} · weight ${r.crop_weight} · moisture ${r.crop_min}–${r.crop_ideal}%</dd><dt>Soil</dt><dd>${esc(r.soil)} · water × ${r.soil_multiplier}</dd><dt>Area</dt><dd>${r.area} ha</dd></dl></div>
+      <div class="link" data-n="3"><h4>Soil moisture <span class="tag">Phase 3</span></h4><div class="row"><b style="font-size:20px">${pct(r.moisture)}</b>${badge(r.status)}<div class="spacer"></div>${spark(S.history.moisture[r.field_id], 'value', 0, 100, statusColor(r.status))}</div>${bullet(r)}
+        <div class="row" style="margin-top:10px;flex-wrap:nowrap"><input type="range" min="0" max="100" value="${r.moisture}" id="dm" oninput="this.nextElementSibling.textContent=this.value+'%'"><span class="mono" style="width:40px">${r.moisture}%</span><button class="btn sm primary" onclick="saveMoisture(${r.field_id}, +$('#dm').value)">Record reading</button></div></div>
+      <div class="link" data-n="4"><h4>Weather & advisory <span class="tag">Phase 4</span></h4><dl class="kv"><dt>Forecast</dt><dd>${r.rain} mm rain within ${r.window} h · ${r.temp} °C · ${r.humidity}% humidity</dd><dt>Source</dt><dd>${esc(r.weather_source)}</dd><dt>Advisory</dt><dd><b>${esc(r.advice)}</b></dd></dl><div class="small muted" style="margin-top:4px">${esc(r.advice_reason)}</div></div>
+      <div class="link" data-n="5"><h4>Water requirement <span class="tag">Phase 5</span></h4><div class="formula">
+        deficit = ideal − moisture = ${r.crop_ideal} − ${r.moisture} = <b>${nf(r.deficit,1)}%</b><br>
+        gross = ${nf(r.deficit,1)} × ${r.area} ha × 10,000 × ${r.soil_multiplier} = <b>${L(r.gross)}</b><br>
+        rain credit = ${r.status === 'Critical' ? '0 (a critical field is never delayed for rain)' : `min(gross, ${r.rain} mm × ${r.area} ha × 10,000 × 0.75) = ${L(r.credit)}`}<br>
+        recommended = ${r.status === 'Safe' ? '0 (already safe)' : `gross − credit = <b>${L(r.water)}</b>`}</div></div>
+      <div class="link" data-n="6"><h4>Priority score <span class="tag code">heap.push(task)</span></h4>
+        ${r.score_parts.map(p => `<div class="row small" style="justify-content:space-between;padding:2px 0;flex-wrap:nowrap"><span>${esc(p.label)}</span><b class="mono" style="color:${p.value < 0 ? 'var(--info)' : 'inherit'}">${p.value >= 0 ? '+' : '−'}${nf(Math.abs(p.value),1)}</b></div>`).join('')}
+        <div class="row" style="justify-content:space-between;border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><b>Score${raw < 0 ? ' (never below 0)' : ''}</b><b class="mono">${nf(r.score,1)}</b></div>
+        <div class="small muted" style="margin-top:4px">${r.rank ? `Popped ${ordinal(r.rank)} of ${S.summary.tasks} from the max-heap.` : 'No water needed, so this field is never pushed into the heap.'}</div></div>
+      <div class="link" data-n="7"><h4>Water source <span class="tag code">queue.front()</span></h4>
+        ${d ? d.candidates.map(c => `<div class="cand ${d.chosen===c.source_id?'win':''}" style="margin-top:4px"><div class="ic ${c.ok?'yes':'no'}">${d.chosen===c.source_id?'★':c.ok?'✓':'✕'}</div><div><b>${esc(c.name)}</b><div class="small muted">${c.ok ? `${hh(c.start)}–${hh(c.end)}, leaves ${kL(c.remaining_after)}` : esc(c.reason)}</div></div><div></div></div>`).join('') : '<div class="small muted">Not dispatched: no irrigation needed.</div>'}</div>
+      <div class="link" data-n="8"><h4>Irrigation method <span class="tag">Phase 8</span></h4><dl class="kv"><dt>Method</dt><dd>${esc(r.method.method)} · ${r.method.efficiency}% efficient</dd><dt>Runtime</dt><dd>${r.water ? nf(r.method.hours,2) + ' h at ' + nf(r.method.rate) + ' L/h' : '—'}</dd>${r.method.saving_vs_flood > 1 ? `<dt>vs flooding</dt><dd style="color:var(--safe)">saves about ${kL(r.method.saving_vs_flood)}</dd>` : ''}</dl><div class="small muted" style="margin-top:4px">${esc(r.method.guidance)} ${esc(r.method.rationale)}.</div></div>
+    </div>
+    <div class="row" style="margin-top:6px"><button class="btn" onclick="fieldForm(${r.field_id})">Edit field</button><button class="btn" onclick="weatherForm(${r.field_id})">Edit forecast</button><button class="btn" onclick="closeAll();go('alerts')">Farmer alert</button></div></div>`;
+  $('#drawer .drawer-b').scrollTop = scroll;
+}
+function closeAll() { $('#drawer').classList.remove('show'); $('#modal').classList.remove('show'); $('#scrim').classList.remove('show'); drawerField = null; }
+
+/* ═══════════════════════════ Forms ═══════════════════════════ */
+function modal(title, inner, onSave) {
+  $('#modal').innerHTML = `<div class="modal-h">${title}</div><div class="modal-b"><form class="form" id="mform">${inner}</form><div class="err" id="merr"></div></div>
+    <div class="modal-f"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" id="msave">Save</button></div>`;
+  $('#modal').classList.add('show'); $('#scrim').classList.add('show');
+  const save = async () => {
+    const data = Object.fromEntries(new FormData($('#mform')).entries());
+    $('#msave').disabled = true;
+    try { await onSave(data); closeModal(); } catch (e) { $('#merr').textContent = e.message; } finally { const b = $('#msave'); if (b) b.disabled = false; }
+  };
+  $('#msave').onclick = save;
+  $('#mform').onsubmit = e => { e.preventDefault(); save(); };
+  setTimeout(() => $('#mform input')?.focus(), 60);
+}
+function closeModal() { $('#modal').classList.remove('show'); if (!drawerField) $('#scrim').classList.remove('show'); }
+const inp = (name, label, val='', type='text', extra='') => `<label class="f ${extra}">${label}<input class="inp" name="${name}" type="${type}" value="${esc(val)}" ${type==='number'?'step="any"':''}></label>`;
+const sel = (name, label, opts, val, extra='') => `<label class="f ${extra}">${label}<select class="inp" name="${name}">${opts.map(([v,t]) => `<option value="${esc(v)}" ${String(v)===String(val)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
+
+function farmerForm(id) {
+  const f = id ? S.catalog.farmers.find(x => x.id === id) : {};
+  modal(id ? 'Edit farmer' : 'Add farmer', inp('name','Name',f.name,'text','full') + inp('phone','Phone (10 digits)',f.phone) + inp('state','State',f.state) + inp('district','District',f.district,'text','full') + '<button hidden></button>',
+    async d => { setState(await call(id ? 'PUT' : 'POST', id ? `/api/farmers/${id}` : '/api/farmers', d)); toast(id ? 'Farmer updated' : 'Farmer added'); });
+}
+async function delFarmer(id) { if (!confirm(`Delete farmer ${id}?`)) return; setState(await api('DELETE', `/api/farmers/${id}`)); toast('Farmer deleted'); }
+function fieldForm(id) {
+  const f = id ? S.catalog.fields.find(x => x.id === id) : {farmer_id: S.catalog.farmers[0]?.id, crop:'Wheat', soil:'Alluvial soil', area:1};
+  const farmers = S.catalog.farmers.map(x => [x.id, `${x.name} (${x.district})`]);
+  modal(id ? 'Edit field' : 'Add field', inp('name','Field name',f.name,'text','full') + sel('farmer_id','Farmer',farmers,f.farmer_id,'full') +
+    sel('crop','Crop',S.catalog.crops.map(c => [c.name,c.name]),f.crop) + sel('soil','Soil',S.catalog.soils.map(s => [s.name,s.name]),f.soil) +
+    inp('area','Area (hectares)',f.area,'number') + inp('district',"District (blank = farmer's)",f.district || '') +
+    (id ? '' : inp('moisture','Current soil moisture %',55,'number') + inp('rain','Forecast rain (mm)',0,'number') + inp('temp','Max temperature °C',32,'number') + inp('humidity','Humidity %',55,'number')) + '<button hidden></button>',
+    async d => { setState(await call(id ? 'PUT' : 'POST', id ? `/api/fields/${id}` : '/api/fields', d)); toast(id ? 'Field updated' : 'Field added and scheduled'); });
+}
+async function delField(id) { if (!confirm(`Delete field ${id} together with its readings and forecasts?`)) return; setState(await api('DELETE', `/api/fields/${id}`)); toast('Field deleted'); }
+function weatherForm(fid) {
+  const r = S.rows.find(x => x.field_id === fid);
+  modal(`Forecast for ${esc(r.field_name)}`, inp('rain','Expected rain (mm)',r.rain,'number') + inp('window','Forecast window (hours)',r.window,'number') +
+    inp('temp','Max temperature °C',r.temp,'number') + inp('humidity','Humidity %',r.humidity,'number') + inp('condition','Condition',/live|what-if/i.test(r.condition) ? 'Manual entry' : r.condition,'text','full') + '<button hidden></button>',
+    async d => { setState(await call('POST', '/api/weather', {...d, field_id: fid})); toast('Forecast saved'); });
+}
+
+async function saveMoisture(fid, val) {
+  const v = val ?? +$('#m-' + fid).value;
+  setState(await api('POST', '/api/moisture', {field_id: fid, moisture: v}));
+}
+async function setSource(id, patch) { setState(await api('PUT', `/api/sources/${id}`, patch)); }
+async function liveWeather() {
+  const b = $('#live-btn'); b.disabled = true; b.innerHTML = '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>Fetching…';
+  try {
+    const s = await api('POST', '/api/live_weather', {});
+    const good = s.live_results.filter(x => x.ok).length;
+    setState(s);
+    if (!good) toast('Live weather is unavailable right now (no internet?). The existing forecasts were kept.', true, 6000);
+    else toast(`Live forecast saved for ${good} field(s) from Open-Meteo`);
+  } catch { render(); }
+}
+async function resetDemo() {
+  if (!confirm('Restore the original demo data (farmers, fields, readings, forecasts and sources)?')) return;
+  sim = emptySim(); simState = null;
+  setState(await api('POST', '/api/reset_demo')); toast('Demo data restored');
+}
+function toggleTheme() {
+  const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('theme', t); } catch {}
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+
+/* ═══════════════════════════ Boot ═══════════════════════════ */
+try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+const initial = location.hash.slice(1);
+if (PAGES.some(p => p[0] === initial)) page = initial;
+load().catch(() => { $('#view').innerHTML = '<div class="card empty">Cannot reach the server. Start it with <span class="mono">python web/app.py</span> and refresh.</div>'; });
+setInterval(poll, 3000);
+</script>
+</body>
+</html>
